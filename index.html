@@ -1229,6 +1229,9 @@ function remClaseInicio(){
     if(REM.conectado && Date.now()-REM.ultimoRx>15000 && REM.via==="peer"){ /* puede seguir conectado sin cambios */ }
     remPedir();
   },4000);
+  // vía de reserva: la pantalla solo pide el estado si lleva un rato sin recibirlo
+  // (el mando manda un estado completo cada 75 s como mucho), para gastar pocos mensajes de ntfy
+  setInterval(remClasePedirNtfy, 5000);
 }
 function remQR(cod){
   try{
@@ -1267,9 +1270,26 @@ function remClaseRecibe(d, via, c){
 }
 function remMostrarCodigo(si){ const ov=$("remOv"); if(ov) ov.style.display= si ? "flex" : "none"; }
 function remPedir(){
-  // pide el estado completo: al empezar y si hace tiempo que no llega nada
+  // pide el estado completo por la vía directa (PeerJS): al empezar y si hace tiempo que no llega nada
   if(REM.conn && REM.conn.open){ try{ REM.conn.send({t:"hola"}); }catch(e){} }
-  if(REM.ntfyOn && (!REM.conectado || Date.now()-REM.ultimoRx>8000)) remNtfyEnviar("c", {t:"hola"});
+}
+let REM_CLASE_HOLA = {n:0, ultimo:0};
+function remClasePedirNtfy(){
+  if(!REM.ntfyOn || REM.modo!=="clase") return;
+  if(REM.via==="peer" && REM.conn && REM.conn.open) return;   // la vía directa funciona
+  const ahora=Date.now();
+  if(!REM.conectado){
+    // esperando al mando: "hola" cada 5 s durante el primer minuto y luego cada 15 s
+    const espera = REM_CLASE_HOLA.n<12 ? 5000 : 15000;
+    if(ahora-REM_CLASE_HOLA.ultimo < espera-500) return;
+  } else {
+    // ya conectada: solo si no llega nada en 110 s (se habría perdido el latido de 75 s) y como mucho cada 30 s
+    if(ahora-REM.ultimoRx < 110000) return;
+    if(ahora-REM_CLASE_HOLA.ultimo < 30000) return;
+  }
+  if(ahora < REM_NTFY.clasePausaHasta) return;   // ntfy pidió esperar (429)
+  REM_CLASE_HOLA.n++; REM_CLASE_HOLA.ultimo=ahora;
+  remNtfyEnviar("c", {t:"hola"});
 }
 
 /* ---------- mando ---------- */
@@ -1315,9 +1335,59 @@ function remMandoEnviar(){
   if(!window.REM_LISTO || REM.modo!=="mando") return;
   const p=publico();
   if(REM.conn && REM.conn.open){ try{ REM.conn.send({t:"estado",p:p}); }catch(e){} }
-  if(REM.ntfyOn) remNtfyEnviar("m", {t:"estado",p:p});
+  if(REM.ntfyOn) remNtfyProgramar(false);
+}
+
+/* Ahorro de mensajes en la vía de reserva (ntfy limita los mensajes por IP y día):
+   - solo se envía por ntfy cuando el estado público cambia (se compara el texto JSON), agrupando
+     los cambios que ocurren en 400 ms en un solo mensaje;
+   - se reenvía el estado completo cuando la pantalla dice "hola" (al conectarse o tras un hueco)
+     y, como latido, como mucho una vez cada 75 s;
+   - si ntfy responde 429 (límite), se espera y se reintenta solo con el último estado;
+   - si la vía directa (PeerJS) está abierta, no se manda nada por ntfy. */
+const REM_NTFY = {ultimoStr:null, ultimoEnvio:0, tDeb:null, enviando:false, pendiente:false, forzar:false,
+                  pausaHasta:0, fallos:0, tReint:null, clasePausaHasta:0, claseFallos:0};
+const REM_NTFY_DEBOUNCE=400, REM_NTFY_LATIDO=75000;
+function remNtfyPeerOk(){ return !!(REM.conn && REM.conn.open && REM.via==="peer"); }
+function remNtfyProgramar(forzar){
+  if(!REM.ntfyOn || REM.modo!=="mando") return;
+  if(forzar) REM_NTFY.forzar=true;
+  if(REM_NTFY.tDeb) return;
+  REM_NTFY.tDeb=setTimeout(()=>{ REM_NTFY.tDeb=null; remNtfyMandarEstado(); }, REM_NTFY_DEBOUNCE);
+}
+async function remNtfyMandarEstado(){
+  if(!REM.ntfyOn || REM.modo!=="mando" || !REM.der) return;
+  if(remNtfyPeerOk()){ REM_NTFY.forzar=false; return; }
+  const ahora=Date.now();
+  if(REM_NTFY.enviando){ REM_NTFY.pendiente=true; return; }
+  if(ahora < REM_NTFY.pausaHasta){ remNtfyReintentarLuego(REM_NTFY.pausaHasta-ahora); return; }
+  const p=publico(); const str=JSON.stringify(p);
+  const cambio = str!==REM_NTFY.ultimoStr;
+  const latido = ahora-REM_NTFY.ultimoEnvio >= REM_NTFY_LATIDO;
+  if(!cambio && !REM_NTFY.forzar && !latido) return;
+  REM_NTFY.enviando=true;
+  const st=await remNtfyPost("m", {t:"estado",p:p});
+  REM_NTFY.enviando=false;
+  if(st>=200 && st<300){
+    REM_NTFY.ultimoStr=str; REM_NTFY.ultimoEnvio=Date.now(); REM_NTFY.forzar=false; REM_NTFY.fallos=0;
+  } else {
+    // 429 u otro fallo: se reintenta más tarde con el estado más reciente (no con los antiguos)
+    REM_NTFY.forzar=true;
+    REM_NTFY.fallos++;
+    const espera=Math.min(60000, 5000*Math.pow(2, REM_NTFY.fallos-1));
+    REM_NTFY.pausaHasta=Date.now()+espera;
+    remNtfyReintentarLuego(espera);
+    return;
+  }
+  if(REM_NTFY.pendiente){ REM_NTFY.pendiente=false; remNtfyProgramar(false); }
+}
+function remNtfyReintentarLuego(ms){
+  if(REM_NTFY.tReint) return;
+  REM_NTFY.tReint=setTimeout(()=>{ REM_NTFY.tReint=null; remNtfyMandarEstado(); }, Math.max(200, ms));
 }
 function remMandoDesconectar(){
+  clearTimeout(REM_NTFY.tDeb); clearTimeout(REM_NTFY.tReint); REM_NTFY.tDeb=null; REM_NTFY.tReint=null;
+  REM_NTFY.ultimoStr=null; REM_NTFY.forzar=false; REM_NTFY.pendiente=false;
   REM.modo=null; REM.codigo=null; REM.conectado=false; REM.via=null;
   try{ localStorage.removeItem(REM_MKEY); }catch(e){}
   try{ if(REM.conn) REM.conn.close(); if(REM.peer) REM.peer.destroy(); }catch(e){}
@@ -1354,10 +1424,17 @@ async function remDescifrar(txt){
 function remPeerId(){ return "silviavolcan-"+REM.der.id; }
 /* ---------- vía de reserva: ntfy.sh ---------- */
 function remTema(lado){ return "volcan-"+REM.der.id+"-"+lado; }
+function remNtfyPost(lado, obj){
+  if(!REM.codigo || !REM.der) return Promise.resolve(0);
+  return remCifrar(obj).then(c=>fetch("https://ntfy.sh/"+remTema(lado), {method:"POST", body:c})).then(r=>r.status, ()=>0);
+}
 function remNtfyEnviar(lado, obj){
-  if(!REM.codigo) return;
-  if(!REM.der) return;
-  remCifrar(obj).then(c=>fetch("https://ntfy.sh/"+remTema(lado), {method:"POST", body:c})).catch(()=>{});
+  // mensajes de la pantalla de clase ("hola"): si ntfy pide esperar (429), se espera cada vez más
+  return remNtfyPost(lado, obj).then(st=>{
+    if(st===429 || st===0 || st>=500){ REM_NTFY.claseFallos++; REM_NTFY.clasePausaHasta=Date.now()+Math.min(60000, 5000*Math.pow(2, REM_NTFY.claseFallos-1)); }
+    else if(st>=200 && st<300){ REM_NTFY.claseFallos=0; }
+    return st;
+  });
 }
 function remNtfyEscuchar(){
   if(REM.ntfyOn || !REM.codigo || !REM.der || typeof EventSource!=="function") return;
@@ -1383,12 +1460,12 @@ function remNtfyEscuchar(){
       } else if(REM.modo==="mando"){
         if(d.t==="hola"){
           if(!(REM.conn && REM.conn.open)){ REM.conectado=true; REM.via="ntfy"; remEstado("Conectado con la pantalla "+REM.codigo+" (vía de reserva)", true); }
-          remNtfyEnviar("m", {t:"estado",p:publico()});
+          remNtfyProgramar(true);
         }
       }
       }
   abrir();
-  if(REM.modo==="clase") setTimeout(()=>remNtfyEnviar("c",{t:"hola"}), 800);
+  if(REM.modo==="clase") setTimeout(()=>{ if(!REM.conectado && Date.now()>=REM_NTFY.clasePausaHasta){ REM_CLASE_HOLA.n++; REM_CLASE_HOLA.ultimo=Date.now(); remNtfyEnviar("c",{t:"hola"}); } }, 800);
 }
 
 /* ---------- arranque ---------- */
@@ -1418,7 +1495,7 @@ function remNtfyEscuchar(){
   if(m) remMandoConectar(m[1]);
   else if(guardado) remMandoConectar(guardado);
   // reenvío periódico del estado completo (por si se pierde algún mensaje)
-  setInterval(()=>{ if(REM.modo==="mando") remMandoEnviar(); }, 5000);
+  setInterval(()=>{ if(REM.modo==="mando") remMandoEnviar(); }, 5000);  // vía directa (PeerJS): igual que antes; por ntfy solo sale si cambió algo o toca latido
 })();
 
 </script>
