@@ -1,0 +1,1428 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<title>Volcán 1º C — mando</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{font-family:'Segoe UI',Tahoma,Verdana,sans-serif;background:#1d2b14;color:#222}
+button{font-family:inherit;cursor:pointer}
+/* ---------- ESCENARIO (lo que ven los alumnos), 1280x720 ---------- */
+.stagebox{position:relative;overflow:hidden;background:#000}
+.stage{position:absolute;left:0;top:0;width:1280px;height:720px;transform-origin:0 0;
+  background:linear-gradient(135deg,#2d5016 0%,#6a3d14 60%,#8b4513 100%);color:#fff;
+  font-family:'Monocraft','Courier New',monospace;user-select:none;-webkit-user-select:none}
+.stage *{pointer-events:none}
+.st-title{position:absolute;left:0;right:0;top:8px;text-align:center;font-size:38px;font-weight:bold;text-shadow:2px 2px 4px rgba(0,0,0,.45)}
+.st-sub{position:absolute;left:30px;right:30px;top:54px;text-align:center;font:18px 'Segoe UI',Tahoma,sans-serif;opacity:.92}
+.st-volc{position:absolute;left:30px;top:84px;width:380px;height:484px}
+.st-volc svg{width:380px;height:500px;display:block}
+.st-pct{position:absolute;left:14px;top:560px;width:410px;height:38px;text-align:center;font-size:30px;font-weight:bold;text-shadow:2px 2px 4px rgba(0,0,0,.5);white-space:nowrap}
+.st-pct small{font-size:16px;font-weight:normal;opacity:.9;margin-left:8px}
+.st-turn{position:absolute;left:446px;top:84px;width:818px;height:46px;border-radius:10px;background:rgba(0,0,0,.28);
+  font:bold 27px 'Segoe UI',Tahoma,sans-serif;display:flex;align-items:center;justify-content:center;padding:0 14px;white-space:nowrap;overflow:hidden}
+.st-board{position:absolute;left:446px;top:142px;width:818px;display:grid;grid-template-columns:repeat(6,1fr);gap:9px;
+  padding:12px;background:rgba(139,69,19,.25);border:2px solid rgba(107,142,35,.4);border-radius:14px}
+.tile{height:76px;position:relative;display:flex;align-items:center;justify-content:center;font-size:30px;font-weight:bold;color:#fff;
+  text-shadow:2px 2px 3px rgba(0,0,0,.85);border:3px solid #1b5e20;border-top-color:#81c784;border-left-color:#81c784;
+  background:
+   linear-gradient(#6fbf3a 0 34%,transparent 34%),
+   repeating-linear-gradient(90deg,rgba(0,0,0,.10) 0 8px,transparent 8px 16px),
+   repeating-linear-gradient(0deg,rgba(255,255,255,.07) 0 8px,transparent 8px 16px),
+   #8a5a35}
+.tile::before{content:"";position:absolute;left:0;right:0;top:0;height:34%;
+  background:repeating-linear-gradient(90deg,#5aa52c 0 8px,#74c43e 8px 16px);opacity:.95;z-index:0}
+.tile span{position:relative;z-index:1;margin-top:14px}
+.tile.used{background:linear-gradient(135deg,#8d6e63,#5d4037 60%,#4e342e);border:3px solid #3e2723;border-top-color:#a1887f;border-left-color:#a1887f;
+  color:#ffecb3;opacity:.8}
+.tile.used::before{display:none}
+.tile.used span{margin-top:0}
+.st-coins{position:absolute;left:14px;top:606px;width:1252px;display:flex;flex-wrap:wrap;gap:3px 3px;justify-content:center;font-family:'Segoe UI',Tahoma,sans-serif}
+.chip{width:134px;height:34px;border-radius:7px;background:rgba(0,0,0,.30);display:flex;align-items:center;justify-content:space-between;padding:0 8px;font-size:15px;font-weight:600;overflow:hidden;white-space:nowrap}
+.chip b{font-size:19px;color:#ffd54a;margin-left:4px}
+.chip.on{background:#ffd54a;color:#3a2a00}.chip.on b{color:#3a2a00}
+.ov{position:absolute;inset:0;z-index:50;background:rgba(0,0,0,.82);display:none;align-items:center;justify-content:center}
+.ov.show{display:flex}
+.card{width:1060px;min-height:440px;background:#fff;color:#222;border-radius:26px;padding:34px 50px;text-align:center;box-shadow:0 20px 60px rgba(0,0,0,.4);
+  font-family:'Segoe UI',Tahoma,sans-serif;display:flex;flex-direction:column;justify-content:center;gap:16px}
+.card .who{font-size:26px;color:#6b8e23;font-weight:700}
+.card .intro{font-size:24px;color:#777}
+.card .qt{font-size:46px;line-height:1.28;color:#222}
+.card .qt.long{font-size:38px}
+.card .tm{font-size:84px;font-weight:bold;color:#e74c3c;line-height:1}
+.card .tm.txt{font-size:34px}
+.card .an{font-size:44px;font-weight:bold;color:#27ae60;background:#f1f8f4;border-left:8px solid #27ae60;border-radius:12px;padding:16px}
+.card .res{font-size:52px;font-weight:bold}
+.card .res.ok{color:#27ae60}.card .res.ko{color:#e74c3c}
+.fin{background:rgba(20,40,10,.9)}
+.fin .card{background:#fffbe6}
+.fin .card .qt{font-size:56px}
+/* ---------- MANDO (solo tú) ---------- */
+.mando{display:none}
+body.control .mando{display:block}
+.top{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:8px 12px;background:#2d3d1f;color:#fff}
+.top h1{font-size:19px;margin:0 10px 0 0;font-weight:700}
+.btn{border:0;border-radius:8px;padding:8px 12px;font-size:14px;font-weight:600;background:#e8efe0;color:#223}
+.btn:hover{filter:brightness(.95)}
+.btn.pri{background:#ffc83d}.btn.ok{background:#3fae5a;color:#fff}.btn.ko{background:#d6483b;color:#fff}
+.btn.big{font-size:20px;padding:14px 22px}
+.btn[disabled]{opacity:.4;cursor:not-allowed}
+.grid{display:grid;grid-template-columns:300px 1fr 590px;gap:10px;padding:10px;background:#e7ecdf;min-height:calc(100vh - 52px)}
+.pan{background:#fff;border-radius:12px;padding:10px 12px;box-shadow:0 1px 4px rgba(0,0,0,.15)}
+.pan h2{font-size:14px;margin:0 0 8px;color:#456;text-transform:uppercase;letter-spacing:.04em}
+.studs{display:grid;grid-template-columns:1fr 1fr;gap:5px}
+.stu{border:2px solid #cfd8c3;background:#f7faf3;border-radius:8px;padding:6px 7px;font-size:14px;font-weight:600;display:flex;justify-content:space-between;text-align:left}
+.stu b{color:#b57b00}
+.stu.a{border-color:#2b8a3e;background:#d9f2df}.stu.b{border-color:#1c6fb8;background:#d8eaf9}
+.stu.done{opacity:.55}
+.stu small{color:#7a3fb5;font-size:11px;margin-left:4px}
+.seg{display:flex;gap:6px;margin-bottom:10px}
+.seg .btn{flex:1;font-size:15px}.seg .btn.sel{background:#2b8a3e;color:#fff}
+.weps{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:10px}
+.wep{border:2px solid #cfd8c3;border-radius:10px;background:#fbf7ea;padding:8px;font-size:15px;font-weight:700;text-align:left}
+.wep small{display:block;font-weight:500;color:#654;font-size:12px}
+.wep.sel{border-color:#d9822b;background:#ffe9c9}
+.wep[disabled]{opacity:.38;cursor:not-allowed}
+.tgrid{display:grid;grid-template-columns:repeat(6,1fr);gap:4px;margin-top:8px}
+.tg{padding:7px 0;border:1px solid #9bb383;background:#e6f3d8;border-radius:5px;font-weight:700;font-size:14px}
+.tg.used{background:#cbb9a8;color:#7b6a5a;text-decoration:line-through;cursor:not-allowed}
+.line{font-size:15px;margin:6px 0;min-height:22px}
+.num{width:90px;font-size:26px;padding:6px;text-align:center;border:2px solid #9bb383;border-radius:8px}
+.prevwrap{width:560px;aspect-ratio:16/9;border-radius:8px;box-shadow:0 0 0 2px #456}
+.qbox{margin-top:10px;border:2px dashed #d9822b;border-radius:10px;padding:10px;background:#fffaf0}
+.qbox .qq{font-size:20px;font-weight:700;margin:4px 0}
+.qbox .aa{font-size:18px;color:#1c7a3a;font-weight:700;margin:4px 0}
+.qbox .meta{font-size:12px;color:#7a3fb5;min-height:16px}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;align-items:center}
+.logbox{max-height:130px;overflow:auto;font-size:12px;background:#f5f5f5;border-radius:6px;padding:6px;margin-top:6px}
+textarea.tsv{width:100%;height:60px;font-size:11px;display:none;margin-top:6px}
+.modal{position:fixed;inset:0;background:rgba(0,0,0,.55);display:none;z-index:50;align-items:center;justify-content:center}
+.modal.show{display:flex}
+.modal .box{background:#fff;border-radius:14px;padding:18px 20px;width:560px;max-height:90vh;overflow:auto}
+.modal textarea{width:100%;height:160px;font-size:13px}
+.modal label{display:block;font-weight:600;margin-top:10px}
+.hint{font-size:12px;color:#667}
+.cfgt{width:100%;border-collapse:collapse;font-size:14px;margin-top:8px}
+.cfgt th,.cfgt td{border-bottom:1px solid #dde3d5;padding:4px 6px;text-align:left}
+.cfgt select{font-size:14px;padding:3px}
+.cfgt input{width:70px;font-size:14px}
+body.clase .modal{display:none!important}
+.toast{position:fixed;left:50%;bottom:16px;transform:translateX(-50%);background:#222;color:#fff;padding:8px 16px;border-radius:20px;font-size:14px;display:none;z-index:99}
+/* modo clase (popup) y modo único (monitor duplicado) */
+body.clase .stagebox{position:fixed;inset:0}
+body.unico .stagebox{position:fixed;inset:0}
+body.unico .mando{position:fixed;right:0;top:0;bottom:0;width:min(640px,100%);overflow:auto;background:#e7ecdf;z-index:20;display:none}
+body.unico.abierto .mando{display:block}
+body.unico .grid{display:flex;flex-direction:column;min-height:0}
+body.unico .prevcol{order:-1}
+body.unico #prevBox{display:none}
+/* ---------- RULETA ---------- */
+.rul{position:absolute;inset:0;z-index:40;display:none;align-items:center;justify-content:center;gap:40px;
+  background:radial-gradient(circle at 50% 40%,#3b2a6b 0%,#1d1740 55%,#0d0a24 100%);font-family:'Segoe UI',Tahoma,sans-serif}
+.rul.show{display:flex}
+.rul-wrap{position:relative;width:680px;height:680px;flex:none}
+.rul-wrap svg{width:680px;height:680px;display:block;filter:drop-shadow(0 12px 30px rgba(0,0,0,.55))}
+.rul-pin{position:absolute;left:50%;top:-6px;transform:translateX(-50%);width:0;height:0;border-left:26px solid transparent;border-right:26px solid transparent;border-top:52px solid #ff3b30;
+  filter:drop-shadow(0 3px 3px rgba(0,0,0,.6));z-index:3}
+.rul-side{width:440px;text-align:center;color:#fff}
+.rul-title{font-size:54px;font-weight:800;letter-spacing:.02em;text-shadow:0 4px 0 rgba(0,0,0,.35);margin-bottom:18px}
+.rul-title small{display:block;font-size:26px;font-weight:600;color:#ffd54a;margin-top:4px}
+.rul-res{display:none;background:#fff;color:#222;border-radius:26px;padding:26px 20px;box-shadow:0 16px 40px rgba(0,0,0,.45);border:8px solid #ffd54a}
+.rul-res.show{display:block}
+.rul-res .lbl{font-size:28px;color:#6b5b95;font-weight:700}
+.rul-res .nm{font-size:76px;font-weight:900;color:#d6336c;line-height:1.1;word-break:break-word}
+.rul-res .sub{font-size:22px;color:#555;margin-top:8px}
+.rul-spin-txt{font-size:40px;font-weight:800;color:#ffd54a;animation:rulpulse 1s infinite alternate}
+@keyframes rulpulse{from{opacity:.55}to{opacity:1}}
+.rul-left{margin-top:22px;font-size:22px;color:#cfc8ff}
+.rfloat{position:fixed;left:14px;bottom:14px;z-index:30;display:none;gap:8px}
+body.unico .rfloat{display:flex}
+body.unico.abierto .rfloat{display:none}
+.rfloat button{font-size:20px;padding:12px 18px;border-radius:14px;box-shadow:0 4px 14px rgba(0,0,0,.4)}
+.rulpan{margin-top:10px;border:2px solid #b9a7e6;border-radius:10px;padding:8px;background:#f6f2ff}
+.rulpan h2{color:#5b3fa0}
+.rulchips{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px;max-height:150px;overflow:auto}
+.rulchip{border:2px solid #cfd8c3;background:#f7faf3;border-radius:14px;padding:2px 8px;font-size:12px;font-weight:600;cursor:pointer}
+.rulchip.fuera{background:#e3e3e3;color:#888;text-decoration:line-through;border-color:#ccc}
+.rulpan label.chk{display:flex;gap:6px;align-items:center;font-size:13px;margin-top:6px;font-weight:600}
+.fsh{position:fixed;right:10px;bottom:10px;background:rgba(0,0,0,.6);color:#fff;padding:6px 10px;border-radius:8px;font:13px sans-serif;display:none;z-index:10}
+
+.remov{position:fixed;inset:0;background:#1d2b3a;color:#fff;display:flex;align-items:center;justify-content:center;z-index:200;font-family:sans-serif}
+.remcaja{background:#fff;color:#222;border-radius:18px;padding:28px 40px;text-align:center;max-width:900px;box-shadow:0 10px 40px rgba(0,0,0,.4)}
+.remtit{font-size:34px;font-weight:bold;margin-bottom:8px}
+.remsub{font-size:20px;margin:6px 0}
+.remcod{font-size:120px;font-weight:bold;letter-spacing:18px;color:#b3261e;margin:10px 0;font-family:monospace}
+.remest{font-size:20px;margin:10px 0}
+.remqr img{display:block;margin:6px auto}
+#remCodIn{font-size:30px;letter-spacing:8px;width:200px;text-transform:uppercase;text-align:center;font-family:monospace}
+</style>
+</head>
+<body class="control">
+
+<!-- ====== MANDO ====== -->
+<div class="mando" id="mando">
+  <div class="top">
+    <h1>🌋 Volcán · 1º C · mando</h1>
+    <button class="btn pri" id="bAbrir">Abrir pantalla de clase</button>
+    <button class="btn" id="bRemoto">📡 Pantalla en otro dispositivo</button>
+    <button class="btn" id="bUnico">Un solo monitor</button>
+    <button class="btn" id="bUndo">↩ Deshacer</button>
+    <button class="btn" id="bAjustes">⚙ Ajustes</button>
+    <button class="btn" id="bConfig">👥 Alumnado y niveles</button>
+    <button class="btn" id="bCopiar">📋 Copiar registro para BM_volcán</button>
+    <button class="btn" id="bCopiarMon" title="Nombre y monedas gastadas por cada alumno/a en esta partida, separados por tabulador">🪙 Copiar monedas gastadas</button>
+    <span class="hint" id="bHint" style="color:#cbd9bd"></span>
+  </div>
+  <div class="grid">
+    <div class="pan" id="colAlumnos">
+      <h2>1 · Alumno/a <span class="hint" id="slotHint"></span></h2>
+      <div class="studs" id="studs"></div>
+      <div class="row"><button class="btn" id="bRandom">🎲 Al azar</button><button class="btn" id="bPenal">🤫 Susurró: pierde monedas</button></div>
+      <div class="rulpan" id="rulPan">
+        <h2>🎡 Ruleta</h2>
+        <div class="row" style="margin-top:0">
+          <button class="btn pri" id="rGirar">🎡 Girar ruleta</button>
+          <button class="btn" id="rGirarPar">🎡 Compañero por ruleta</button>
+        </div>
+        <div class="row">
+          <button class="btn" id="rMostrar">👁 Mostrar / ocultar ruleta</button>
+          <button class="btn" id="rReiniciar">↺ Reiniciar ruleta</button>
+        </div>
+        <label class="chk"><input type="checkbox" id="rQuitarPar" checked> El compañero también sale de la ruleta</label>
+        <div class="hint" id="rInfo" style="margin-top:4px"></div>
+        <div class="hint">Pulsa un nombre para quitarlo o devolverlo a la ruleta:</div>
+        <div class="rulchips" id="rChips"></div>
+      </div>
+    </div>
+    <div class="pan" id="colPasos">
+      <h2>2 · Individual o pareja</h2>
+      <div class="seg"><button class="btn" id="mInd">Individual</button><button class="btn" id="mPar">Pareja</button></div>
+      <h2>3 · Herramienta</h2>
+      <div class="weps" id="weps"></div>
+      <h2>4 · Casilla que dice</h2>
+      <div class="row"><input class="num" id="tnum" type="number" min="1" max="30" placeholder="nº"><button class="btn pri" id="bTile">Abrir</button><span class="hint">escribe el número y Enter</span></div>
+      <div class="tgrid" id="tgrid"></div>
+      <div class="line" id="turnLine"></div>
+    </div>
+    <div class="pan prevcol" id="colPrev">
+      <h2>Lo que ven los alumnos</h2>
+      <div class="stagebox prevwrap" id="prevBox"></div>
+      <div class="qbox" id="qbox">
+        <div class="meta" id="qMeta"></div>
+        <div class="qq" id="qQ">— sin pregunta abierta —</div>
+        <div class="aa" id="qA"></div>
+        <div class="row">
+          <button class="btn" id="bShowAns">👁 Mostrar respuesta</button>
+          <button class="btn" id="bPause">⏸ Pausa</button>
+          <button class="btn" id="bPlus">+10 s</button>
+        </div>
+        <div class="row">
+          <button class="btn ok big" id="bOk">✔ Acierta</button>
+          <button class="btn ko big" id="bKo">✘ Falla</button>
+          <button class="btn" id="bCancel">Cancelar pregunta</button>
+        </div>
+      </div>
+      <h2 style="margin-top:12px">Registro <span class="hint" id="logN"></span></h2>
+      <div class="logbox" id="logbox"></div>
+      <textarea class="tsv" id="tsv" readonly></textarea>
+    </div>
+  </div>
+</div>
+
+<!-- ====== PANTALLA (preview en el mando; a pantalla completa en clase/único) ====== -->
+<div class="stagebox" id="mainBox"></div>
+<div class="fsh" id="fsh">F = pantalla completa</div>
+<div class="rfloat" id="rFloat"><button class="btn pri" id="rFloatGirar">🎡 Girar ruleta</button><button class="btn" id="rFloatCerrar">✖ Quitar ruleta</button></div>
+
+<div class="modal" id="mAjustes"><div class="box">
+  <h3 style="margin-top:0">Ajustes</h3>
+  <label>Monedas: pega aquí las columnas A y B de tu pestaña «Monedas» (nombre y monedas)</label>
+  <textarea id="aMon" placeholder="NOMBRE&#9;120&#10;OTRO NOMBRE"></textarea>
+  <div class="hint">Se actualizan solo las monedas de los nombres que coincidan.</div>
+  <label>Lo que queda para salir del volcán (%)</label>
+  <input id="aQuedan" type="number" min="0" max="100" step="0.5" style="width:90px;font-size:18px">
+  <span class="hint">100 = recién caído. Cámbialo si continúas una partida de otro día.</span>
+  <label>Precio de cada herramienta (monedas). En pareja se cobra la mitad a cada uno.</label>
+  <div id="aPrecios" style="display:grid;grid-template-columns:1fr 90px;gap:6px 10px;align-items:center;margin-top:6px"></div>
+  <div class="hint">Puedes cambiarlos en cualquier momento. <a href="#" id="aPreciosDef">Volver a 50 / 100 / 140 / 180</a></div>
+  <div class="row" style="margin-top:14px">
+    <button class="btn ok" id="aGuardar">Guardar</button>
+    <button class="btn ko" id="aNueva">Nueva partida (borra casillas, registro y progreso)</button>
+    <button class="btn" id="aCerrar">Cerrar</button>
+  </div>
+</div></div>
+<div class="modal" id="mConfig"><div class="box" style="width:680px">
+  <h3 style="margin-top:0">👥 Alumnado y niveles</h3>
+  <div class="hint">Solo se ve en tu mando. Se guarda en este navegador (en este ordenador).</div>
+  <label>Escribe o pega la lista: un alumno/a por línea. Si quieres, pon las monedas después del nombre (separadas por tabulador, punto y coma, coma o espacio).</label>
+  <textarea id="cLista" placeholder="NOMBRE&#9;120&#10;OTRO NOMBRE"></textarea>
+  <div class="row" style="margin-top:6px">
+    <button class="btn pri" id="cAnadir">Añadir a la lista</button>
+    <button class="btn ko" id="cSustituir">Sustituir la lista entera</button>
+  </div>
+  <div class="hint" id="cAviso"></div>
+  <table class="cfgt"><thead><tr><th>Alumno/a</th><th>Monedas</th><th>Nivel</th><th></th></tr></thead><tbody id="cBody"></tbody></table>
+  <div class="row" style="margin-top:12px">
+    <button class="btn" id="cExportar">⬇ Exportar (.json)</button>
+    <button class="btn" id="cImportar">⬆ Importar (.json)</button>
+    <input type="file" id="cFile" accept=".json,application/json" style="display:none">
+    <button class="btn" id="cInicial">Volver a la lista inicial (la de los archivos)</button>
+  </div>
+  <div class="row" style="margin-top:14px">
+    <button class="btn ok" id="cGuardar">Guardar</button>
+    <button class="btn" id="cCerrar">Cancelar</button>
+  </div>
+</div></div>
+<div class="toast" id="toast"></div>
+
+<div class="modal" id="mRemoto"><div class="box" style="max-width:520px">
+  <h3 style="margin-top:0">📡 Pantalla en otro dispositivo</h3>
+  <p>Abre la página en el navegador de la pantalla (la Newline) y pulsa «📺 Pantalla de clase». Escribe aquí el código que aparece allí.</p>
+  <div class="row"><input id="remCodIn" maxlength="5" autocomplete="off" placeholder="CÓDIGO"> <button class="btn pri" id="remConectar">Conectar</button></div>
+  <p class="remest" id="remEst"></p>
+  <div class="row"><button class="btn" id="remDesconectar">Desconectar</button><button class="btn" id="remCerrar">Cerrar</button></div>
+</div></div>
+<script src="peerjs.min.js"></script>
+<script src="qrcode.js"></script>
+<script src="alumnos.js"></script>
+<script src="preguntas.js"></script>
+<script src="preguntas_adaptadas.js"></script>
+<script src="adaptaciones.js"></script>
+<script>
+"use strict";
+/* ============================================================
+   VOLCÁN 1º C  ·  mando + pantalla de clase en un solo archivo
+   Sin sonidos. Funciona abriendo index.html con doble clic.
+   ============================================================ */
+const ARMAS = [
+  {n:"Cuerda",            precio:50,  dmg:-4,  precioP:25, dmgP:-6},
+  {n:"Pico de escalada",  precio:100, dmg:-7,  precioP:50, dmgP:-10},
+  {n:"Arnés reforzado",   precio:140, dmg:-10, precioP:70, dmgP:-15},
+  {n:"Propulsor",         precio:180, dmg:-15, precioP:90, dmgP:-20}
+];
+const FALLO = 2;          // fallar = el volcán "baja" un 2 %
+const KEY = "volcan_2026_27_estado_v1";
+const CFG_KEY = "volcan_2026_27_config_v1";
+const NTILES = 30;
+const SEG = (window.SEGUNDOS_PREGUNTA||15);
+
+/* ---------- modo ---------- */
+let MODE = (location.hash.indexOf("clase")>=0) ? "clase" : (location.hash.indexOf("unico")>=0 ? "unico" : "control");
+function setMode(m){
+  MODE=m; document.body.className=m+(m==="unico"&&drawerOpen?" abierto":""); $("bUnico").textContent=(m==="unico")?"Volver a dos monitores":"Un solo monitor";
+  mountStages(); paintAll();
+}
+let drawerOpen=false;
+
+
+/* ---------- configuración de alumnado y niveles (solo el mando) ---------- */
+const NIVELES = [["normal","Normal (1º ESO)"],["primaria2","Adaptada con opciones"],["primaria45","Adaptada sin opciones"]];
+const CFG_ARCHIVO = true;
+let CFG = null;   // {alumnos:[{n,c,nivel}]} guardada en este navegador; null = usar los archivos
+function leerCFG(){
+  if(MODE==="clase") return null;           // la pantalla de clase no lee la configuración
+  try{ const raw=localStorage.getItem(CFG_KEY); if(raw){ const c=JSON.parse(raw); if(c && Array.isArray(c.alumnos)) return limpiarCFG(c.alumnos); } }catch(e){}
+  return null;
+}
+function limpiarCFG(lista){
+  const out=[]; const vistos={};
+  lista.forEach(a=>{
+    if(!a||typeof a!=="object") return;
+    const n=String(a.n!=null?a.n:(a.nombre!=null?a.nombre:"")).trim(); if(!n) return;
+    const k=n.toUpperCase(); if(vistos[k]) return; vistos[k]=1;
+    let c=parseFloat(String(a.c!=null?a.c:(a.monedas!=null?a.monedas:0)).replace(",",".")); if(isNaN(c)) c=0;
+    let nivel=a.nivel||a.banco||"normal"; if(!NIVELES.some(x=>x[0]===nivel)) nivel="normal";
+    out.push({n:n,c:Math.round(c),nivel:nivel});
+  });
+  return {alumnos:out};
+}
+function cfgArchivo(){
+  return {alumnos:(window.ALUMNOS||[]).map(a=>{
+    const x=(window.ADAPTADOS||[]).find(e=>e.nombre.trim().toUpperCase()===a.nombre.trim().toUpperCase());
+    return {n:a.nombre, c:a.monedas, nivel:(x&&x.banco)||"normal"};
+  })};
+}
+function cfgActual(){ return CFG || (CFG_ARCHIVO ? cfgArchivo() : {alumnos:[]}); }
+function listaAlumnos(){ return cfgActual().alumnos; }
+
+/* ---------- estado ---------- */
+function nuevoEstado(){
+  return {
+    alumnos: listaAlumnos().map(a=>({n:a.n,c:a.c})),
+    delta:0, usadas:[], turno:{modo:"ind",a:null,b:null,arma:null,slot:0},
+    q:null, flash:null, log:[], jugaron:[], azarYa:[], usadoAd:{}, fin:false
+  };
+}
+CFG = leerCFG();
+let S = (MODE==="clase") ? nuevoEstado() : cargar();
+function cargar(){
+  try{
+    const raw=localStorage.getItem(KEY);
+    if(raw){
+      const s=JSON.parse(raw);
+      // alinear con la lista de alumnos del archivo (por si cambió)
+      const mapa={}; s.alumnos.forEach(a=>mapa[a.n.trim().toUpperCase()]=a.c);
+      s.alumnos=listaAlumnos().map(a=>{ const k=a.n.trim().toUpperCase(); return {n:a.n,c:(k in mapa)?mapa[k]:a.c}; });
+      s.q=null; s.flash=null;
+      return s;
+    }
+  }catch(e){}
+  return nuevoEstado();
+}
+const undoStack=[];
+function commit(fn,noUndo){
+  if(!noUndo){ undoStack.push(JSON.stringify(S)); if(undoStack.length>60) undoStack.shift(); }
+  fn(); guardar(); paintAll();
+}
+function guardar(){ if(MODE==="clase") return; try{localStorage.setItem(KEY,JSON.stringify(S));}catch(e){} }
+
+/* ---------- utilidades ---------- */
+const $=id=>document.getElementById(id);
+const nombre=i=>S.alumnos[i]?S.alumnos[i].n.trim():"";
+const adaptado=i=>{ const x=cfgActual().alumnos.find(e=>e.n.trim().toUpperCase()===nombre(i).toUpperCase()); return (x && x.nivel && x.nivel!=="normal") ? x.nivel : null; };
+function orden(){ return S.alumnos.map((a,i)=>i).sort((x,y)=>nombre(x).localeCompare(nombre(y),"es")); }
+function quedan(){ return Math.max(0,Math.min(100,100+S.delta)); }
+function fmt(n){ return (Math.round(n*10)/10).toString().replace(".",","); }
+function toast(t){ const e=$("toast"); e.textContent=t; e.style.display="block"; clearTimeout(toast.t); toast.t=setTimeout(()=>e.style.display="none",2600); }
+/* Precios de las herramientas: los decide la profesora (Ajustes). Por defecto 50/100/140/180. */
+const PKEY = KEY.replace("estado","precios");
+const PRECIOS_DEF = ARMAS.map(a=>a.precio);
+let PRECIOS = PRECIOS_DEF.slice();
+function cargarPrecios(){
+  if(MODE==="clase") return;
+  try{ const raw=localStorage.getItem(PKEY); if(raw){ const p=JSON.parse(raw); if(Array.isArray(p)&&p.length===ARMAS.length) PRECIOS=p.map((v,i)=>{ v=parseFloat(v); return (isNaN(v)||v<0)?PRECIOS_DEF[i]:v; }); } }catch(e){}
+}
+function precioPor(arma,modo){ const p=PRECIOS[ARMAS.indexOf(arma)]; return modo==="par"?p/2:p; }
+function puedePagar(i,arma,modo){ return i!=null && S.alumnos[i].c>=precioPor(arma,modo); }
+
+/* ---------- estado público (lo que recibe la pantalla de clase; sin secretos) ---------- */
+function publico(){
+  const t=S.turno, q=S.q;
+  return {
+    alumnos:S.alumnos.map(a=>({n:a.n.trim(),c:Math.round(a.c)})),
+    quedan:quedan(), usadas:S.usadas, fin:S.fin,
+    juega:{a:t.a!=null?nombre(t.a):null,b:(t.modo==="par"&&t.b!=null)?nombre(t.b):null,
+           arma:t.arma!=null?ARMAS[t.arma].n:null,modo:t.modo},
+    q:q?{texto:q.texto,intro:q.intro||"",resp:q.verResp?q.resp:null,endsAt:q.endsAt,pausada:q.pausada,restoMs:q.restoMs,sinTiempo:!!q.sinTiempo}:null,
+    flash:S.flash,
+    participantes:S.fin?S.jugaron.slice():null,
+    ruleta:publicoRuleta()
+  };
+}
+
+/* ============================================================
+   ESCENARIO
+   ============================================================ */
+const SVGNS="http://www.w3.org/2000/svg";
+function volcanSVG(){
+  return `
+<svg viewBox="0 0 410 540" xmlns="${SVGNS}">
+ <defs>
+  <linearGradient id="gl" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffb02e"/><stop offset="1" stop-color="#e2380f"/></linearGradient>
+  <linearGradient id="gc" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2a1410"/><stop offset="1" stop-color="#4a1a0c"/></linearGradient>
+  <pattern id="rock" width="16" height="16" patternUnits="userSpaceOnUse"><rect width="16" height="16" fill="#6f4120"/><rect width="8" height="8" fill="#7b4a26"/><rect x="8" y="8" width="8" height="8" fill="#643a1c"/></pattern>
+ </defs>
+ <g fill="#cfcfcf" opacity=".55"><circle cx="190" cy="40" r="16"/><circle cx="215" cy="22" r="20"/><circle cx="170" cy="14" r="11"/></g>
+ <polygon points="0,540 410,540 300,80 110,80" fill="url(#rock)" stroke="#3b210f" stroke-width="5"/>
+ <polygon points="70,500 340,500 262,92 148,92" fill="url(#gc)" stroke="#20100a" stroke-width="3"/>
+ <rect x="70" y="462" width="270" height="40" fill="url(#gl)"/>
+ <g fill="#ffd36b" opacity=".8"><circle cx="110" cy="470" r="6"/><circle cx="210" cy="480" r="8"/><circle cx="290" cy="472" r="5"/></g>
+ <polygon points="86,462 150,100" fill="none"/>
+ <line id="rope" x1="100" y1="462" x2="156" y2="104" stroke="#e7d9b0" stroke-width="3" stroke-dasharray="3 9" opacity=".7"/>
+ <g font-family="monospace" font-weight="bold" font-size="20" fill="#fff"><text x="154" y="78" text-anchor="middle" style="paint-order:stroke" stroke="#000" stroke-width="3">SALIDA</text></g>
+ <g id="climber">
+  <circle cx="0" cy="-27" r="8" fill="#ffd2a6" stroke="#222" stroke-width="2"/>
+  <path d="M-9,-30 a9,9 0 0 1 18,0 z" fill="#e8a600" stroke="#222" stroke-width="2"/>
+  <line x1="0" y1="-19" x2="0" y2="0" stroke="#d9302a" stroke-width="6" stroke-linecap="round"/>
+  <line x1="0" y1="-14" x2="-12" y2="-26" stroke="#d9302a" stroke-width="4" stroke-linecap="round"/>
+  <line x1="0" y1="-14" x2="11" y2="-30" stroke="#d9302a" stroke-width="4" stroke-linecap="round"/>
+  <line x1="0" y1="0" x2="-8" y2="14" stroke="#2d4a8a" stroke-width="5" stroke-linecap="round"/>
+  <line x1="0" y1="0" x2="9" y2="12" stroke="#2d4a8a" stroke-width="5" stroke-linecap="round"/>
+ </g>
+ <!-- barra roja (como la de tu hoja) -->
+ <rect x="372" y="80" width="26" height="420" rx="5" fill="#1b0f0a" stroke="#fff" stroke-opacity=".5"/>
+ <rect id="barra" x="374" y="82" width="22" height="416" rx="4" fill="#e23a2a"/>
+</svg>`;
+}
+function buildStage(box, opts){
+  box.innerHTML="";
+  const st=document.createElement("div"); st.className="stage";
+  st.innerHTML=`
+   <div class="st-title">Reto: conseguir salir del volcán</div>
+   <div class="st-sub">Solo responde la persona seleccionada, y solo puede dar una respuesta. Si alguien responde o susurra la respuesta, pierde todas sus monedas.</div>
+   <div class="st-volc">${volcanSVG()}</div>
+   <div class="st-pct" data-r="pct"></div>
+   <div class="st-turn" data-r="turn"></div>
+   <div class="st-board" data-r="board"></div>
+   <div class="st-coins" data-r="coins"></div>
+   <div class="ov" data-r="ov"><div class="card" data-r="card"></div></div>
+   <div class="rul" data-r="rul"><div class="rul-wrap"><div class="rul-pin"></div><div data-r="rulsvg" style="width:680px;height:680px"></div></div>
+     <div class="rul-side"><div class="rul-title">🎡 Ruleta<small data-r="rulsub"></small></div>
+       <div class="rul-spin-txt" data-r="rulspin">¡Girando…!</div>
+       <div class="rul-res" data-r="rulres"><div class="lbl" data-r="rullbl">¡Sale!</div><div class="nm" data-r="rulnm"></div><div class="sub" data-r="rulrsub"></div></div>
+       <div class="rul-left" data-r="rulleft"></div></div></div>`;
+  box.appendChild(st);
+  const r={st, box};
+  st.querySelectorAll("[data-r]").forEach(e=>r[e.dataset.r]=e);
+  r.climber=st.querySelector("#climber"); r.barra=st.querySelector("#barra");
+  // ids dentro del svg duplican si hay 2 escenarios en la misma página: se usan referencias, no ids
+  for(let i=1;i<=NTILES;i++){ const t=document.createElement("div"); t.className="tile"; t.innerHTML="<span>"+i+"</span>"; r.board.appendChild(t); }
+  r.tiles=[...r.board.children];
+  r.chips=[];
+  r.rope=st.querySelector("#rope");
+  r.rulkey=null; r.rulg=null;
+  return r;
+}
+let stages=[];
+function mountStages(){
+  stages=[];
+  const main=$("mainBox"), prev=$("prevBox");
+  main.style.display="none"; prev.innerHTML="";
+  if(MODE==="control"){
+    stages.push(buildStage(prev)); stages[0].mode="prev";
+  } else {
+    main.style.display="block"; stages.push(buildStage(main)); stages[0].mode="full";
+  }
+  stages.forEach(s=>{ s.chipNames=null; });
+  fit();
+}
+function fit(){
+  stages.forEach(s=>{
+    const box=s.box; const w=box.clientWidth,h=box.clientHeight;
+    const k=Math.min(w/1280,h/720); s.st.style.transform=`translate(${(w-1280*k)/2}px,${(h-720*k)/2}px) scale(${k})`;
+  });
+}
+window.addEventListener("resize",fit);
+
+function leftMs(q){
+  if(!q) return 0;
+  return q.pausada ? q.restoMs : Math.max(0,q.endsAt-Date.now());
+}
+function paintStage(s,P){
+  // % y escalador
+  const r=P.quedan;
+  s.pct.innerHTML = P.fin ? "¡Fuera del volcán!" : ("Quedan "+fmt(r)+" %"+"<small>para salir</small>");
+  // escalador: de abajo (100) a la salida (0), siguiendo la pared izquierda
+  const t=1-r/100;
+  const x=100+(156-100)*t, y=462+(104-462)*t;
+  if(!s.ready){ s.climber.style.transition='none'; s.barra.style.transition='none'; }
+  s.climber.style.transform=`translate(${x}px,${y}px) scale(1.7)`;
+  if(!s.ready){ void s.climber.getBoundingClientRect(); s.ready=true; setTimeout(()=>{ s.climber.style.transition='transform 1.4s ease-in-out'; s.barra.style.transition='all 1.4s ease-in-out'; },60); }
+  s.barra.setAttribute("y",82+416*(1-r/100)); s.barra.setAttribute("height",Math.max(0,416*r/100));
+  // turno
+  let tt="Elige a la persona que juega";
+  if(P.juega.a){ tt="Juega: "+P.juega.a+(P.juega.b?" y "+P.juega.b:""); if(P.juega.arma) tt+="  ·  "+P.juega.arma+(P.juega.b?" (pareja)":""); }
+  if(P.fin) tt="¡Lo habéis conseguido!";
+  s.turn.textContent=tt;
+  // casillas
+  s.tiles.forEach((el,i)=>{ const u=P.usadas.indexOf(i+1)>=0; el.className="tile"+(u?" used":""); el.firstChild.textContent=u?"✓":(i+1); });
+  // monedas (orden alfabético)
+  const key=P.alumnos.map(a=>a.n).join("|");
+  if(s.chipKey!==key){
+    s.coins.innerHTML=""; s.chips=[];
+    const ord=P.alumnos.map((a,i)=>i).sort((x,y)=>P.alumnos[x].n.localeCompare(P.alumnos[y].n,"es"));
+    ord.forEach(i=>{ const c=document.createElement("div"); c.className="chip"; c.innerHTML="<span></span><b></b>"; s.coins.appendChild(c); s.chips[i]=c; });
+    s.chipKey=key;
+  }
+  P.alumnos.forEach((a,i)=>{
+    const c=s.chips[i]; c.firstChild.textContent=a.n; c.lastChild.textContent=a.c;
+    c.className="chip"+((a.n===P.juega.a||a.n===P.juega.b)?" on":"");
+  });
+  // superposición
+  const now=Date.now();
+  if(P.fin){
+    s.ov.className="ov show fin";
+    s.card.innerHTML=`<div class="qt">🎉 ¡Salimos del volcán!</div><div class="who">Han colaborado: ${(P.participantes||[]).map(esc).join(", ")}</div>`;
+  } else if(P.q){
+    s.ov.className="ov show";
+    paintQ(s,P);
+  } else if(P.flash && P.flash.until>now){
+    s.ov.className="ov show";
+    s.card.innerHTML=`<div class="res ${P.flash.ok?'ok':'ko'}">${esc(P.flash.texto)}</div><div class="who">La respuesta era</div><div class="an">${esc(P.flash.resp)}</div>`;
+  } else { s.ov.className="ov"; s.card.innerHTML=""; s.qkey=null; }
+  paintRuleta(s,P);
+}
+function esc(t){ return String(t).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c])); }
+function paintQ(s,P){
+  const q=P.q;
+  const key=q.texto+"|"+q.intro+"|"+(q.resp||"")+"|"+(q.sinTiempo?1:0);
+  let who=P.juega.a? (P.juega.a+(P.juega.b?" y "+P.juega.b:"")+(P.juega.arma?"  ·  "+P.juega.arma:"")) : "";
+  if(s.qkey!==key){
+    s.qkey=key;
+    s.card.innerHTML=`<div class="who">${esc(who)}</div>${q.intro?`<div class="intro">${esc(q.intro)}</div>`:""}
+      <div class="qt ${q.texto.length>95?'long':''}">${esc(q.texto)}</div>
+      <div class="tm" data-r="tm"></div>
+      ${q.resp?`<div class="an">${esc(q.resp)}</div>`:""}`;
+    s.tm=s.card.querySelector(".tm");
+  }
+  tickStage(s,P);
+}
+function tickStage(s,P){
+  if(!P.q||!s.tm) return;
+  const q=P.q;
+  if(q.sinTiempo){ s.tm.style.display="none"; return; }
+  const l=Math.ceil(leftMs(q)/1000);
+  if(l<=0 && !q.resp){ s.tm.className="tm txt"; s.tm.textContent="Tiempo agotado, tu respuesta es…"; s.tm.style.display=""; }
+  else if(q.resp){ s.tm.style.display="none"; }
+  else { s.tm.className="tm"; s.tm.textContent=l; s.tm.style.display=""; }
+}
+
+/* ============================================================
+   MANDO
+   ============================================================ */
+function paintMando(){
+  if(MODE==="clase") return;
+  const t=S.turno;
+  const bloq=!!S.q || S.fin;
+  // alumnos
+  const box=$("studs"); box.innerHTML="";
+  orden().forEach(i=>{
+    const b=document.createElement("button");
+    let cls="stu"; if(t.a===i) cls+=" a"; if(t.modo==="par"&&t.b===i) cls+=" b"; if(S.jugaron.indexOf(nombre(i))>=0) cls+=" done";
+    b.className=cls;
+    const marca=(window.MARCA_PRIVADA_EN_MANDO && MODE==="control" && adaptado(i))?"<small>◆</small>":"";
+    b.innerHTML=`<span>${esc(nombre(i))}${marca}</span><b>${Math.round(S.alumnos[i].c)}</b>`;
+    b.disabled=bloq; b.onclick=()=>elegirAlumno(i);
+    box.appendChild(b);
+  });
+  $("slotHint").textContent = t.modo==="par" ? (t.a==null?"(elige el 1.º)":(t.b==null?"(elige el 2.º)":"")) : "";
+  $("mInd").className="btn"+(t.modo==="ind"?" sel":""); $("mPar").className="btn"+(t.modo==="par"?" sel":"");
+  $("mInd").disabled=$("mPar").disabled=bloq;
+  // armas
+  const wb=$("weps"); wb.innerHTML="";
+  ARMAS.forEach((a,k)=>{
+    const b=document.createElement("button");
+    let ok = t.a!=null && puedePagar(t.a,a,t.modo) && (t.modo==="ind" || t.b==null || puedePagar(t.b,a,t.modo));
+    b.className="wep"+(t.arma===k?" sel":"");
+    const p=precioPor(a,t.modo), d=t.modo==="par"?a.dmgP:a.dmg;
+    b.innerHTML=`${esc(a.n)}<small>${p} monedas${t.modo==="par"?" c/u":""} · sube ${-d} %</small>`;
+    b.disabled=bloq || !ok; b.onclick=()=>commit(()=>{ t.arma=(t.arma===k?null:k); });
+    wb.appendChild(b);
+  });
+  // casillas
+  const tg=$("tgrid"); tg.innerHTML="";
+  for(let i=1;i<=NTILES;i++){
+    const b=document.createElement("button"); const u=S.usadas.indexOf(i)>=0;
+    b.className="tg"+(u?" used":""); b.textContent=i; b.disabled=u||bloq; b.onclick=()=>abrirCasilla(i); tg.appendChild(b);
+  }
+  $("tnum").disabled=bloq; $("bTile").disabled=bloq;
+  // línea del turno
+  let ln="";
+  if(t.a==null) ln="Elige a la persona que juega.";
+  else {
+    ln=nombre(t.a)+(t.modo==="par"?(t.b!=null?" y "+nombre(t.b):" + (falta pareja)"):"");
+    ln+=t.arma!=null?" · "+ARMAS[t.arma].n:" · (falta la herramienta)";
+  }
+  $("turnLine").textContent=ln;
+  $("bRandom").disabled=bloq; $("bPenal").disabled=bloq||t.a==null;
+  // pregunta abierta
+  const q=S.q;
+  $("qQ").textContent=q?q.texto:"— sin pregunta abierta —";
+  $("qA").textContent=q?("Respuesta: "+q.resp0):"";
+  $("qMeta").textContent=q?("Casilla "+q.casilla)+(q.banco!=="normal"&&window.MARCA_PRIVADA_EN_MANDO&&MODE==="control"?"  ·  ◆ banco "+q.bancoEt+(q.ejemplo?" (pregunta de EJEMPLO)":""):"")+(q.origen==="nosotros"&&MODE!=="clase"?"  ·  ✎ redactada por el asistente (revísala)":""):"";
+  ["bShowAns","bPause","bPlus","bOk","bKo","bCancel"].forEach(id=>$(id).disabled=!q);
+  $("bShowAns").disabled=!q||q.verResp;
+  $("bPause").textContent=(q&&q.pausada)?"▶ Seguir":"⏸ Pausa";
+  $("bUndo").disabled=undoStack.length===0;
+  // registro
+  const lb=$("logbox"); lb.innerHTML=S.log.slice().reverse().map(l=>esc(l.txt)).join("<br>")||"<span class='hint'>(vacío)</span>";
+  $("logN").textContent="("+S.log.length+")";
+  // fin
+  $("bHint").textContent = S.fin ? "¡Salieron del volcán! Colaboraron: "+S.jugaron.join(", ")+" → cada uno recibe XP y 5 monedas" : "";
+}
+function elegirAlumno(i){
+  const t=S.turno;
+  commit(()=>{
+    if(t.modo==="ind"){ t.a=(t.a===i?null:i); t.b=null; }
+    else {
+      if(t.a==null) t.a=i;
+      else if(t.a===i){ t.a=t.b; t.b=null; }
+      else if(t.b===i){ t.b=null; }
+      else if(t.b==null) t.b=i;
+      else { t.a=i; t.b=null; }
+    }
+    t.arma=null;
+    if(t.modo==="par" && t.b!=null && R.compFuera) quitarDeRuleta(nombre(t.b));
+    if(R.abierta && R.fase==="resultado") R.abierta=false;
+  });
+  guardarRuleta();
+}
+function setModo(m){ commit(()=>{ S.turno.modo=m; if(m==="ind") S.turno.b=null; S.turno.arma=null; }); }
+
+function bancoDe(t){
+  const l=[]; [t.a, t.modo==="par"?t.b:null].forEach(i=>{ if(i!=null){ const b=adaptado(i); if(b) l.push(b); } });
+  if(!l.length) return null;
+  // si hay varios bancos (pareja), se usa el de nivel más bajo según ORDEN_BANCOS
+  const orden=window.ORDEN_BANCOS||[];
+  l.sort((x,y)=>{ const a=orden.indexOf(x), b=orden.indexOf(y); return (a<0?99:a)-(b<0?99:b); });
+  return l[0];
+}
+/* Elige una pregunta de una lista sin repetir mientras queden sin usar.
+   Si se agota, vuelve a empezar sin repetir la última.
+   usadas: array de índices; cuenta: {geo,atm} para repartir temas. */
+function elegirSinRepetir(lista, usadas, cuenta, equilibrar){
+  let libres=lista.map((p,i)=>i).filter(i=>usadas.indexOf(i)<0);
+  if(!libres.length){
+    const ultima=usadas[usadas.length-1]; usadas.length=0;
+    libres=lista.map((p,i)=>i).filter(i=>lista.length<2||i!==ultima);
+  }
+  if(equilibrar && cuenta){
+    // mitad y mitad: sale el tema que menos ha salido (si aún quedan de ese tema)
+    const lado=i=>lista[i].tema==="atm"?"atm":"geo";
+    const quiere = cuenta.atm<cuenta.geo ? "atm" : (cuenta.geo<cuenta.atm ? "geo" : (Math.random()<0.5?"atm":"geo"));
+    const del=libres.filter(i=>lado(i)===quiere);
+    if(del.length) libres=del;
+  }
+  const k=libres[Math.floor(Math.random()*libres.length)]; usadas.push(k);
+  if(cuenta){ const l=lista[k].tema==="atm"?"atm":"geo"; cuenta[l]=(cuenta[l]||0)+1; }
+  return lista[k];
+}
+const EQUILIBRAR = ()=>window.REPARTO_TEMAS==="equilibrado";
+function sacarAdaptada(banco){
+  const B=window.BANCOS_ADAPTADOS[banco];
+  if(!B||!B.preguntas.length) return null;
+  const usadas=S.usadoAd[banco]||(S.usadoAd[banco]=[]);
+  S.temaAd=S.temaAd||{}; const cuenta=S.temaAd[banco]||(S.temaAd[banco]={geo:0,atm:0});
+  return {p:elegirSinRepetir(B.preguntas, usadas, cuenta, EQUILIBRAR()), B};
+}
+function poolNormal(){
+  const l=[];
+  Object.keys(window.PREGUNTAS).map(Number).sort((a,b)=>a-b).forEach(k=>l.push(window.PREGUNTAS[k]));
+  (window.PREGUNTAS_ATMOSFERA||[]).forEach(q=>l.push(q));
+  return l;
+}
+function sacarNormal(){
+  const l=poolNormal();
+  const usadas=S.usadoNorm||(S.usadoNorm=[]);
+  const cuenta=S.temaNorm||(S.temaNorm={geo:0,atm:0});
+  return elegirSinRepetir(l, usadas, cuenta, EQUILIBRAR());
+}
+function abrirCasilla(n){
+  const t=S.turno;
+  n=parseInt(n,10);
+  if(S.q||S.fin) return;
+  if(!(n>=1&&n<=NTILES)) return toast("Casilla del 1 al "+NTILES);
+  if(S.usadas.indexOf(n)>=0) return toast("Esa casilla ya está usada");
+  if(t.a==null) return toast("Elige primero al alumno/a");
+  if(t.modo==="par"&&t.b==null) return toast("Falta la pareja");
+  if(t.arma==null) return toast("Elige la herramienta");
+  { const ar=ARMAS[t.arma]; if(!puedePagar(t.a,ar,t.modo)||(t.modo==="par"&&!puedePagar(t.b,ar,t.modo))) return toast("No tiene monedas para esa herramienta"); }
+  commit(()=>{
+    const banco=bancoDe(t);
+    let texto,resp,etiqueta="normal",ejemplo=false,origen=null;
+    const sac = banco? sacarAdaptada(banco):null;
+    if(sac){ texto=sac.p.p; resp=sac.p.r; etiqueta=sac.B.etiqueta; ejemplo=!!sac.B.ejemplo; }
+    else {
+      const e = (window.REPARTO_TEMAS==="casilla") ? (window.PREGUNTAS[n]||{p:"(Casilla sin pregunta: añádela en preguntas.js)",r:"—"}) : sacarNormal();
+      texto=e.p; resp=e.r; origen=e.origen;
+    }
+    S.q={tipo:"tile",casilla:n,texto:texto,resp:resp,resp0:resp,banco:sac?banco:"normal",bancoEt:etiqueta,ejemplo:ejemplo,origen:origen,
+         verResp:false,endsAt:Date.now()+SEG*1000,pausada:false,restoMs:0};
+    S.flash=null;
+  });
+  $("tnum").value="";
+}
+function resolver(ok){
+  const q=S.q; if(!q) return;
+  const t=S.turno;
+  commit(()=>{
+    let txt="", ftxt="";
+      const a=ARMAS[t.arma], par=t.modo==="par";
+      const precio=precioPor(a,t.modo);
+      S.alumnos[t.a].c-=precio; if(par) S.alumnos[t.b].c-=precio;
+      const efecto= ok ? (par?a.dmgP:a.dmg) : FALLO;
+      S.delta+=efecto;
+      ftxt = ok ? ("¡Correcto! Sube un "+(-efecto)+" %") : "No es esa. El volcán baja un 2 %";
+      S.usadas.push(q.casilla);
+      [t.a,par?t.b:null].forEach(i=>{ if(i!=null && S.jugaron.indexOf(nombre(i))<0) S.jugaron.push(nombre(i)); });
+      if(t.a!=null) quitarDeRuleta(nombre(t.a));
+      if(par && t.b!=null && R.compFuera) quitarDeRuleta(nombre(t.b));
+      txt=`Casilla ${q.casilla} · ${nombre(t.a)}${par?" y "+nombre(t.b):""} · ${a.n} (${par?"pareja":"individual"}) · ${ok?"acierta":"falla"}`;
+      S.log.push({tipo:"tile",gasto:[[nombre(t.a),precio]].concat(par&&t.b!=null?[[nombre(t.b),precio]]:[]),txt:txt,fila:[S.alumnos[t.a].n,!par,par,par?S.alumnos[t.b].n:"",a.n,ok,!ok]});
+    S.flash={ok:ok,texto:ftxt,resp:q.resp0,until:Date.now()+3200};
+    S.q=null;
+    S.turno={modo:t.modo,a:null,b:null,arma:null,slot:0};
+    if(R.fase!=="gira"){ R.abierta=false; if(R.fase==="resultado") R.fase="espera"; }
+    guardarRuleta();
+    if(100+S.delta<=0) S.fin=true;
+  });
+  // limpiar el destello al terminar
+  setTimeout(paintAll,3300);
+}
+function cancelarQ(){
+  if(!S.q) return;
+  if(!confirm("¿Cancelar la pregunta? La casilla NO se marcará como usada y no se cobra nada.")) return;
+  commit(()=>{ S.q=null; });
+}
+function verResp(){ if(S.q) commit(()=>{ S.q.verResp=true; },true); }
+function pausa(){
+  const q=S.q; if(!q) return;
+  commit(()=>{
+    if(q.pausada){ q.pausada=false; q.endsAt=Date.now()+q.restoMs; }
+    else { q.restoMs=Math.max(0,q.endsAt-Date.now()); q.pausada=true; }
+  },true);
+}
+function mas10(){
+  const q=S.q; if(!q) return;
+  commit(()=>{ if(q.pausada) q.restoMs+=10000; else q.endsAt=Math.max(q.endsAt,Date.now())+10000; },true);
+}
+function alAzar(){
+  const t=S.turno;
+  const todos=S.alumnos.map((a,i)=>i);
+  let pool=todos.filter(i=>S.azarYa.indexOf(i)<0 && i!==t.a && i!==t.b);
+  if(!pool.length){ S.azarYa=[]; pool=todos.filter(i=>i!==t.a&&i!==t.b); }
+  const i=pool[Math.floor(Math.random()*pool.length)];
+  commit(()=>{
+    S.azarYa.push(i);
+    if(t.modo==="ind"){ t.a=i; t.b=null; } else if(t.a==null) t.a=i; else t.b=i;
+    t.arma=null;
+  });
+  toast("Sale: "+nombre(i));
+}
+function penalizar(){
+  const t=S.turno; if(t.a==null) return;
+  const quien=[t.a, t.modo==="par"?t.b:null].filter(x=>x!=null);
+  if(!confirm("¿"+quien.map(nombre).join(" y ")+" pierde TODAS sus monedas por responder/susurrar?")) return;
+  commit(()=>{ quien.forEach(i=>{ S.log.push({tipo:"nota",txt:"⚠ "+nombre(i)+" pierde todas sus monedas ("+Math.round(S.alumnos[i].c)+") — apúntalo en la hoja Monedas"}); S.alumnos[i].c=0; }); S.turno.arma=null; });
+}
+function deshacer(){
+  if(!undoStack.length) return;
+  S=JSON.parse(undoStack.pop()); S.q=S.q; guardar(); paintAll();
+}
+function textoRegistro(){
+  return S.log.filter(l=>l.tipo==="tile").map(l=>l.fila.map(v=>typeof v==="boolean"?(v?"TRUE":"FALSE"):v).join("\t")).join("\n");
+}
+/* Monedas gastadas por cada alumno/a en la partida (herramientas compradas, acierte o falle). */
+function textoMonedasGastadas(){
+  const g={};
+  S.log.forEach(l=>{
+    if(l.tipo!=="tile") return;
+    if(Array.isArray(l.gasto)){ l.gasto.forEach(x=>{ const k=String(x[0]).trim().toUpperCase(); g[k]=(g[k]||0)+(parseFloat(x[1])||0); }); return; }
+    if(Array.isArray(l.fila)){
+      const k=ARMAS.findIndex(a=>a.n===l.fila[4]); if(k<0) return;
+      const par=l.fila[2]===true, p=par?PRECIOS[k]/2:PRECIOS[k];
+      [l.fila[0], par?l.fila[3]:null].forEach(n=>{ if(n){ const kk=String(n).trim().toUpperCase(); g[kk]=(g[kk]||0)+p; } });
+    }
+  });
+  return S.alumnos.map(a=>{ const v=g[a.n.trim().toUpperCase()]||0; return a.n.trim()+"\t"+(Math.round(v*100)/100).toString().replace(".",","); }).join("\n");
+}
+function copiarTexto(txt,msgOk){
+  const ta=$("tsv"); ta.value=txt; ta.style.display="block"; ta.select();
+  let ok=false;
+  try{ ok=document.execCommand("copy"); }catch(e){}
+  if(ok){ toast(msgOk); return; }
+  if(navigator.clipboard && navigator.clipboard.writeText){
+    navigator.clipboard.writeText(txt).then(()=>toast(msgOk), ()=>{ ta.style.display="block"; ta.select(); toast("No se ha podido copiar solo: el texto está seleccionado, cópialo con Ctrl+C"); });
+    return;
+  }
+  toast("Selecciona el texto de la caja y cópialo con Ctrl+C");
+}
+function copiarMonedas(){
+  if(!S.alumnos.length) return toast("No hay alumnado cargado");
+  copiarTexto(textoMonedasGastadas(),"Copiado. Pega el nombre y las monedas gastadas en dos columnas de la hoja");
+}
+function copiar(){
+  const txt=textoRegistro();
+  if(!txt) return toast("Aún no hay nada que copiar");
+  const ta=$("tsv"); ta.value=txt; ta.style.display="block"; ta.select();
+  let ok=false;
+  try{ ok=document.execCommand("copy"); }catch(e){}
+  if(!ok && navigator.clipboard){ navigator.clipboard.writeText(txt).then(()=>toast("Copiado. Pega en BM_volcán, celda A3 (o la primera fila libre)")); return; }
+  toast(ok?"Copiado. Pega en BM_volcán, celda A3 (o la primera fila libre)":"Selecciona el texto de la caja y cópialo con Ctrl+C");
+}
+
+/* ---------- ajustes ---------- */
+function pintarPrecios(vals){
+  const box=$("aPrecios"); box.innerHTML="";
+  ARMAS.forEach((a,k)=>{ const l=document.createElement("div"); l.textContent=a.n; const i=document.createElement("input"); i.type="number"; i.min="0"; i.step="1"; i.id="aPrecio"+k; i.value=vals[k]; i.style.cssText="font-size:16px;width:90px"; box.appendChild(l); box.appendChild(i); });
+}
+function abrirAjustes(){ pintarPrecios(PRECIOS); $("aQuedan").value=quedan(); $("aMon").value=""; $("mAjustes").classList.add("show"); }
+function guardarAjustes(){
+  const txt=$("aMon").value.trim(); let n=0;
+  commit(()=>{
+    if(txt){
+      txt.split(/\r?\n/).forEach(line=>{
+        const m=line.split(/\t|;/); if(m.length<2) return;
+        const nom=m[0].trim().toUpperCase(); const val=parseFloat(String(m[1]).replace(",","."));
+        if(!nom||isNaN(val)) return;
+        const a=S.alumnos.find(x=>x.n.trim().toUpperCase()===nom); if(a){ a.c=Math.round(val); n++; }
+      });
+    }
+    if(CFG){ CFG.alumnos.forEach(a=>{ const s2=S.alumnos.find(x=>x.n.trim().toUpperCase()===a.n.trim().toUpperCase()); if(s2) a.c=s2.c; }); try{localStorage.setItem(CFG_KEY,JSON.stringify(CFG));}catch(e){} }
+    const np=ARMAS.map((a,k)=>{ const v=parseFloat(String($("aPrecio"+k).value).replace(",",".")); return (isNaN(v)||v<0)?PRECIOS[k]:v; });
+    PRECIOS=np; try{ localStorage.setItem(PKEY,JSON.stringify(PRECIOS)); }catch(e){}
+    const q=parseFloat($("aQuedan").value); if(!isNaN(q)) S.delta=Math.max(-50,Math.min(100,q))-100;
+    S.fin=(100+S.delta<=0);
+  });
+  $("mAjustes").classList.remove("show"); toast(n?("Monedas actualizadas: "+n+" alumnos"):"Guardado");
+}
+function nuevaPartida(){
+  if(!confirm("¿Empezar una partida nueva? Se borran casillas usadas, registro y progreso (las monedas se quedan).")) return;
+  commit(()=>{ const c=S.alumnos; S=nuevoEstado(); S.alumnos=c; });
+  $("mAjustes").classList.remove("show");
+}
+
+
+/* ============================================================
+   RULETA para elegir quién juega (sin sonido)
+   Estado propio en localStorage (sobrevive a recargas).
+   A la pantalla de clase solo se envían nombres: nunca niveles.
+   ============================================================ */
+const RKEY = KEY.replace("estado","ruleta");
+const RGIRO_MS = 5200;
+function ruletaNueva(){ return {fuera:[], compFuera:true, abierta:false, fase:"espera", ganador:null, para:"jugador", listaGiro:null, desde:0, hasta:0, inicio:0, dur:RGIRO_MS, ang:0}; }
+let R = ruletaNueva();
+function cargarRuleta(){
+  if(MODE==="clase") return;
+  try{ const raw=localStorage.getItem(RKEY); if(raw){ const r=JSON.parse(raw); R=Object.assign(ruletaNueva(), r); } }catch(e){}
+  if(R.fase==="gira"){ const queda=R.inicio+R.dur-Date.now(); setTimeout(finGiro, Math.max(0,queda)+60); }
+}
+function guardarRuleta(){ if(MODE==="clase") return; try{ localStorage.setItem(RKEY, JSON.stringify(R)); }catch(e){} }
+const claveN=n=>String(n||"").trim().toUpperCase();
+function ruletaDentro(n){ return R.fuera.indexOf(claveN(n))<0; }
+function ruletaLista(para){
+  const a=S.turno.a;
+  return S.alumnos.map(x=>x.n.trim()).filter(n=>ruletaDentro(n) && !(para==="pareja" && a!=null && n===nombre(a)))
+    .sort((x,y)=>x.localeCompare(y,"es"));
+}
+function quitarDeRuleta(n){ const k=claveN(n); if(k && R.fuera.indexOf(k)<0) R.fuera.push(k); }
+function devolverARuleta(n){ const k=claveN(n); R.fuera=R.fuera.filter(x=>x!==k); }
+
+function girarRuleta(para){
+  if(MODE==="clase") return;
+  if(S.fin) return toast("La partida ha terminado");
+  if(S.q) return toast("Termina primero la pregunta");
+  if(R.fase==="gira") return;
+  if(para==="pareja" && S.turno.a==null) return toast("Primero elige (o saca con la ruleta) a quien juega");
+  const lista=ruletaLista(para);
+  if(!lista.length){ R.abierta=true; guardarRuleta(); paintAll(); return toast("No queda nadie en la ruleta. Pulsa «Reiniciar ruleta»."); }
+  if(para!=="pareja"){ S.turno={modo:"ind",a:null,b:null,arma:null,slot:0}; }
+  const k=Math.floor(Math.random()*lista.length);
+  const paso=360/lista.length;
+  const centro=(k+0.5)*paso;
+  const actual=((R.ang%360)+360)%360;
+  const objetivo=(360-centro)%360;
+  const delta=(objetivo-actual+360)%360;
+  const vueltas=5+Math.floor(Math.random()*3);
+  const jitter=(Math.random()-0.5)*paso*0.6;
+  R.listaGiro=lista; R.abierta=true; R.fase="gira"; R.para=para; R.ganador=lista[k];
+  R.desde=R.ang; R.hasta=R.ang+vueltas*360+delta+jitter; R.inicio=Date.now(); R.dur=RGIRO_MS;
+  guardarRuleta(); guardar(); paintAll();
+  setTimeout(finGiro, RGIRO_MS+80);
+}
+function finGiro(){
+  if(R.fase!=="gira") return;
+  R.fase="resultado"; R.ang=R.hasta;
+  const g=R.ganador;
+  const idx=S.alumnos.findIndex(a=>a.n.trim()===g);
+  if(R.para==="pareja"){
+    if(R.compFuera) quitarDeRuleta(g);
+    if(idx>=0 && S.turno.a!=null && idx!==S.turno.a){ S.turno.modo="par"; S.turno.b=idx; S.turno.arma=null; }
+  } else {
+    quitarDeRuleta(g);
+    if(idx>=0){ S.turno={modo:"ind",a:idx,b:null,arma:null,slot:0}; }
+  }
+  R.listaGiro=null;
+  guardarRuleta(); guardar(); paintAll();
+}
+function cerrarRuleta(){ if(R.fase==="gira") return; R.abierta=false; guardarRuleta(); paintAll(); }
+function mostrarRuleta(){ if(R.fase==="gira") return; R.abierta=!R.abierta; guardarRuleta(); paintAll(); }
+function reiniciarRuleta(){
+  if(R.fase==="gira") return;
+  if(!confirm("¿Reiniciar la ruleta? Vuelven a estar todos los alumnos.")) return;
+  R.fuera=[]; if(R.fase==="resultado") R.fase="espera"; guardarRuleta(); paintAll(); toast("Ruleta reiniciada: están todos");
+}
+function alternarRuleta(n){
+  if(R.fase==="gira") return;
+  if(ruletaDentro(n)) quitarDeRuleta(n); else devolverARuleta(n);
+  guardarRuleta(); paintAll();
+}
+function anguloRuleta(ru){
+  if(!ru || ru.fase!=="gira") return (ru&&ru.ang)||0;
+  const t=Math.min(1,Math.max(0,(Date.now()-ru.inicio)/ru.dur));
+  const e=1-Math.pow(1-t,3.2);
+  return ru.desde+(ru.hasta-ru.desde)*e;
+}
+const RCOLS=["#ff6b6b","#ffd93d","#6bcB77","#4d96ff","#ff9f45","#b983ff","#36c9c6","#ff7eb6"];
+function dibujarRuleta(s, nombres, ganador){
+  const n=Math.max(1,nombres.length), paso=360/n, Rr=320, cx=340, cy=340;
+  const fs = n<=8?34 : n<=12?30 : n<=16?26 : n<=22?22 : n<=28?19 : 16;
+  let h=`<svg viewBox="0 0 680 680" xmlns="${SVGNS}"><circle cx="340" cy="340" r="334" fill="#fff" /><circle cx="340" cy="340" r="330" fill="#2b2350"/>`;
+  h+=`<g data-r="wheel">`;
+  if(!nombres.length){
+    h+=`<circle cx="340" cy="340" r="${Rr}" fill="#4a3f80"/><text x="340" y="330" text-anchor="middle" font-size="34" font-weight="bold" fill="#fff">Ruleta vacía</text><text x="340" y="375" text-anchor="middle" font-size="24" fill="#ffd54a">Pulsa «Reiniciar ruleta»</text>`;
+  }
+  nombres.forEach((nom,i)=>{
+    const a0=(i*paso-90)*Math.PI/180, a1=((i+1)*paso-90)*Math.PI/180;
+    const x0=cx+Rr*Math.cos(a0), y0=cy+Rr*Math.sin(a0), x1=cx+Rr*Math.cos(a1), y1=cy+Rr*Math.sin(a1);
+    const col=RCOLS[i%RCOLS.length];
+    const esG = ganador && nom===ganador;
+    if(n===1) h+=`<circle cx="340" cy="340" r="${Rr}" fill="${col}" stroke="#fff" stroke-width="4"/>`;
+    else h+=`<path d="M${cx},${cy} L${x0.toFixed(2)},${y0.toFixed(2)} A${Rr},${Rr} 0 ${paso>180?1:0} 1 ${x1.toFixed(2)},${y1.toFixed(2)} Z" fill="${col}" stroke="${esG?'#111':'#fff'}" stroke-width="${esG?7:3}"/>`;
+    const mid=i*paso+paso/2;
+    const flip = mid>180;
+    const rot = flip ? mid+90 : mid-90;
+    const tx = flip ? -(Rr-16) : (Rr-16);
+    const anchor = flip ? "start" : "end";
+    const txt=String(nom).toUpperCase();
+    const maxLen = Rr-16-78;
+    const fsT = Math.min(fs, Math.max(11, Math.floor(maxLen/(Math.max(1,txt.length)*0.62))));
+    h+=`<g transform="rotate(${rot.toFixed(2)} ${cx} ${cy})"><text x="${cx+tx}" y="${cy}" text-anchor="${anchor}" dominant-baseline="central" font-family="'Segoe UI',Tahoma,Verdana,sans-serif" font-weight="800" font-size="${fsT}" fill="#1d1740" style="paint-order:stroke" stroke="rgba(255,255,255,.55)" stroke-width="3">${esc(txt)}</text></g>`;
+  });
+  for(let k=0;k<24;k++){ const a=(k*15)*Math.PI/180; h+=`<circle cx="${(cx+327*Math.cos(a)).toFixed(1)}" cy="${(cy+327*Math.sin(a)).toFixed(1)}" r="5" fill="${k%2?'#ffd54a':'#fff'}"/>`; }
+  h+=`</g><circle cx="340" cy="340" r="62" fill="#fff" stroke="#ffd54a" stroke-width="8"/><text x="340" y="342" text-anchor="middle" dominant-baseline="central" font-size="46">🌋</text></svg>`;
+  s.rulsvg.innerHTML=h;
+  s.rulg=s.rulsvg.querySelector('[data-r="wheel"]');
+}
+function paintRuleta(s,P){
+  const ru=P.ruleta;
+  if(!ru || !ru.abierta){ s.rul.className="rul"; s.rulkey=null; return; }
+  s.rul.className="rul show";
+  const nombres = ru.fase==="gira" ? (ru.listaGiro||[]) : (ru.nombres||[]);
+  const key=ru.fase+"|"+nombres.join("|")+"|"+(ru.fase==="resultado"?ru.ganador:"")+"|"+ru.para;
+  if(s.rulkey!==key){
+    s.rulkey=key;
+    dibujarRuleta(s, nombres, ru.fase==="resultado"?ru.ganador:null);
+    s.rulsub.textContent = ru.para==="pareja" ? "¿Quién será el compañero o compañera?" : "¿Quién juega?";
+    s.rulspin.style.display = ru.fase==="gira" ? "" : "none";
+    s.rulres.className = "rul-res"+(ru.fase==="resultado"?" show":"");
+    if(ru.fase==="resultado"){
+      s.rullbl.textContent = ru.para==="pareja" ? "¡El compañero es…!" : "¡Sale!";
+      s.rulnm.textContent = ru.ganador||"";
+      s.rulrsub.textContent = ru.para==="pareja" ? "" : "¿Juegas solo/a o en pareja?";
+    }
+    s.rulleft.textContent = ru.fase==="gira" ? "" : ("Quedan "+(ru.nombres||[]).length+" en la ruleta");
+  }
+  if(s.rulg) s.rulg.setAttribute("transform",`rotate(${anguloRuleta(ru).toFixed(2)} 340 340)`);
+}
+function publicoRuleta(){
+  return {abierta:!!R.abierta, fase:R.fase, para:R.para, ganador:(R.fase==="resultado")?R.ganador:null,
+          listaGiro:R.fase==="gira"?(R.listaGiro||[]).slice():null, nombres:ruletaLista(R.fase==="resultado"?R.para:null),
+          desde:R.desde, hasta:R.hasta, inicio:R.inicio, dur:R.dur, ang:R.ang};
+}
+function pintarRuletaMando(){
+  if(MODE==="clase") return;
+  const girando=R.fase==="gira";
+  $("rGirar").disabled=girando||!!S.q||S.fin;
+  $("rGirarPar").disabled=girando||!!S.q||S.fin||S.turno.a==null;
+  $("rMostrar").disabled=girando; $("rReiniciar").disabled=girando;
+  $("rQuitarPar").checked=!!R.compFuera;
+  const dentro=S.alumnos.filter(a=>ruletaDentro(a.n)).length;
+  let info="En la ruleta: "+dentro+" de "+S.alumnos.length+".";
+  if(girando) info+=" Girando…";
+  else if(R.fase==="resultado" && R.ganador) info+=" Último resultado: "+R.ganador+(R.para==="pareja"?" (compañero)":"");
+  $("rInfo").textContent=info;
+  const box=$("rChips"); box.innerHTML="";
+  orden().forEach(i=>{
+    const n=nombre(i); const b=document.createElement("button");
+    b.className="rulchip"+(ruletaDentro(n)?"":" fuera"); b.textContent=n;
+    b.title=ruletaDentro(n)?"Está en la ruleta: pulsa para quitarlo":"Fuera de la ruleta: pulsa para devolverlo";
+    b.onclick=()=>alternarRuleta(n);
+    box.appendChild(b);
+  });
+  $("rFloatGirar").disabled=girando||!!S.q||S.fin;
+}
+
+/* ---------- comunicación con la pantalla de clase ---------- */
+let popup=null;
+function abrirClase(){
+  const url=location.href.split("#")[0]+"#clase";
+  popup=window.open(url,"volcan_clase","width=1280,height=720");
+  if(!popup){ toast("El navegador ha bloqueado la ventana: permite ventanas emergentes"); return; }
+  toast("Arrastra la ventana a la pantalla de clase y pulsa F para pantalla completa");
+  setTimeout(emitir,600);
+}
+function emitir(){
+  if(popup && !popup.closed){ try{ popup.postMessage({t:"estado",p:publico()},"*"); }catch(e){} }
+  if(typeof remMandoEnviar==="function") remMandoEnviar();
+}
+let PUB=null, ULT=0;
+window.addEventListener("message",ev=>{
+  const d=ev.data; if(!d||typeof d!=="object") return;
+  if(MODE==="clase" && d.t==="estado"){ PUB=d.p; ULT=Date.now(); paintAll(); }
+  if(MODE!=="clase" && d.t==="hola"){ popup=ev.source; emitir(); }
+});
+
+function paintAll(){
+  const P = (MODE==="clase") ? (PUB||vacio()) : publico();
+  stages.forEach(s=>paintStage(s,P));
+  if(MODE!=="clase"){ paintMando(); pintarRuletaMando(); emitir(); }
+}
+function vacio(){ const a=listaAlumnos().map(x=>({n:x.n.trim(),c:x.c})); return {alumnos:a,quedan:100,usadas:[],fin:false,juega:{a:null,b:null,arma:null},q:null,flash:null}; }
+
+
+/* ---------- pantalla «Alumnado y niveles» ---------- */
+let BORR=null;  // copia de trabajo mientras la ventana está abierta
+function pintarCfg(){
+  const tb=$("cBody"); tb.innerHTML="";
+  BORR.alumnos.forEach((a,i)=>{
+    const tr=document.createElement("tr");
+    const td1=document.createElement("td"); td1.textContent=a.n.trim();
+    const td2=document.createElement("td"); const ic=document.createElement("input"); ic.type="number"; ic.value=a.c; ic.onchange=()=>{ const v=parseFloat(ic.value); a.c=isNaN(v)?0:Math.round(v); }; td2.appendChild(ic);
+    const td3=document.createElement("td"); const sel=document.createElement("select");
+    NIVELES.forEach(([v,t])=>{ const o=document.createElement("option"); o.value=v; o.textContent=t; if(a.nivel===v) o.selected=true; sel.appendChild(o); });
+    sel.onchange=()=>{ a.nivel=sel.value; }; td3.appendChild(sel);
+    const td4=document.createElement("td"); const bx=document.createElement("button"); bx.className="btn"; bx.textContent="✖"; bx.title="Quitar de la lista"; bx.onclick=()=>{ BORR.alumnos.splice(i,1); pintarCfg(); }; td4.appendChild(bx);
+    tr.appendChild(td1); tr.appendChild(td2); tr.appendChild(td3); tr.appendChild(td4); tb.appendChild(tr);
+  });
+  if(!BORR.alumnos.length){ const tr=document.createElement("tr"); const td=document.createElement("td"); td.colSpan=4; td.className="hint"; td.textContent="(lista vacía: escribe o pega los nombres arriba)"; tr.appendChild(td); tb.appendChild(tr); }
+}
+function leerLineas(txt){
+  const out=[];
+  txt.split(/\r?\n/).forEach(line=>{
+    line=line.trim(); if(!line) return;
+    let n=line, c=null;
+    const m=line.match(/^(.*?)[\t;, ]+(-?\d+(?:[.,]\d+)?)$/);
+    if(m && m[1].trim()){ n=m[1].trim(); c=Math.round(parseFloat(m[2].replace(",","."))); }
+    out.push({n:n, c:c});
+  });
+  return out;
+}
+function meterLineas(sustituir){
+  const ls=leerLineas($("cLista").value);
+  if(!ls.length){ $("cAviso").textContent="No hay nombres en la caja."; return; }
+  if(sustituir){
+    if(BORR.alumnos.length && !confirm("¿Sustituir la lista entera por la que has escrito? Los niveles se mantienen solo para los nombres que ya estaban.")) return;
+    const antes={}; BORR.alumnos.forEach(a=>antes[a.n.trim().toUpperCase()]=a);
+    BORR.alumnos=ls.map(x=>{ const v=antes[x.n.toUpperCase()]; return {n:x.n, c:(x.c!=null?x.c:(v?v.c:0)), nivel:v?v.nivel:"normal"}; });
+  } else {
+    ls.forEach(x=>{
+      const v=BORR.alumnos.find(a=>a.n.trim().toUpperCase()===x.n.toUpperCase());
+      if(v){ if(x.c!=null) v.c=x.c; }
+      else BORR.alumnos.push({n:x.n, c:(x.c!=null?x.c:0), nivel:"normal"});
+    });
+  }
+  $("cLista").value=""; $("cAviso").textContent="Lista preparada ("+BORR.alumnos.length+"). Pulsa Guardar para aplicarla.";
+  pintarCfg();
+}
+function abrirConfig(){
+  if(MODE==="clase") return;
+  BORR=JSON.parse(JSON.stringify(cfgActual()));
+  $("cLista").value=""; $("cAviso").textContent="";
+  pintarCfg(); $("mConfig").classList.add("show");
+}
+function aplicarLista(nueva){
+  CFG=nueva;
+  try{ if(CFG) localStorage.setItem(CFG_KEY,JSON.stringify(CFG)); else localStorage.removeItem(CFG_KEY); }catch(e){}
+  commit(()=>{
+    const antes={}; S.alumnos.forEach(a=>antes[a.n.trim().toUpperCase()]=a.c);
+    S.alumnos=listaAlumnos().map(a=>({n:a.n,c:a.c}));
+    const ok=i=>i!=null && S.alumnos[i];
+    if(!ok(S.turno.a)) S.turno.a=null; if(!ok(S.turno.b)) S.turno.b=null;
+  },true);
+}
+function guardarConfig(){
+  aplicarLista(limpiarCFG(BORR.alumnos));
+  $("mConfig").classList.remove("show"); toast("Alumnado y niveles guardados");
+}
+function exportarCfg(){
+  const datos={tipo:"volcan-alumnado", version:1, alumnos:limpiarCFG(BORR.alumnos).alumnos};
+  const blob=new Blob([JSON.stringify(datos,null,2)],{type:"application/json"});
+  const a=document.createElement("a"); a.href=URL.createObjectURL(blob); a.download="volcan_alumnado.json"; document.body.appendChild(a); a.click();
+  setTimeout(()=>{ URL.revokeObjectURL(a.href); a.remove(); },500);
+}
+function importarCfg(file){
+  const fr=new FileReader();
+  fr.onload=()=>{
+    try{
+      const d=JSON.parse(fr.result);
+      const lista=Array.isArray(d)?d:(d&&Array.isArray(d.alumnos)?d.alumnos:null);
+      if(!lista) throw new Error("formato");
+      BORR=limpiarCFG(lista); pintarCfg();
+      $("cAviso").textContent="Importado: "+BORR.alumnos.length+" alumnos/as. Pulsa Guardar para aplicarlo.";
+    }catch(e){ $("cAviso").textContent="No se ha podido leer el archivo: tiene que ser un .json exportado desde aquí."; }
+  };
+  fr.readAsText(file);
+}
+
+/* ---------- eventos ---------- */
+$("bAbrir").onclick=abrirClase;
+$("bUnico").onclick=()=>{ if(MODE==="unico"){ location.hash="#"; drawerOpen=false; setMode("control"); return; } location.hash="#unico"; drawerOpen=true; setMode("unico"); toast("Un solo monitor: la tecla C muestra/oculta el mando"); };
+$("bUndo").onclick=deshacer;
+$("bConfig").onclick=abrirConfig;
+$("cAnadir").onclick=()=>meterLineas(false); $("cSustituir").onclick=()=>meterLineas(true);
+$("cGuardar").onclick=guardarConfig; $("cCerrar").onclick=()=>$("mConfig").classList.remove("show");
+$("cExportar").onclick=exportarCfg; $("cImportar").onclick=()=>$("cFile").click();
+$("cFile").onchange=e=>{ if(e.target.files[0]) importarCfg(e.target.files[0]); e.target.value=""; };
+$("cInicial").onclick=()=>{ BORR=CFG_ARCHIVO?cfgArchivo():{alumnos:[]}; pintarCfg(); $("cAviso").textContent=CFG_ARCHIVO?"Lista inicial recuperada. Pulsa Guardar para aplicarla.":"Lista vaciada. Pulsa Guardar para aplicarla."; };
+$("aPreciosDef").onclick=e=>{ e.preventDefault(); pintarPrecios(PRECIOS_DEF); };
+$("bAjustes").onclick=abrirAjustes; $("aGuardar").onclick=guardarAjustes; $("aNueva").onclick=nuevaPartida; $("aCerrar").onclick=()=>$("mAjustes").classList.remove("show");
+$("bCopiar").onclick=copiar; $("bCopiarMon").onclick=copiarMonedas;
+$("mInd").onclick=()=>setModo("ind"); $("mPar").onclick=()=>setModo("par");
+$("bTile").onclick=()=>abrirCasilla($("tnum").value);
+$("tnum").addEventListener("keydown",e=>{ if(e.key==="Enter") abrirCasilla($("tnum").value); });
+$("bRandom").onclick=alAzar; $("bPenal").onclick=penalizar;
+$("rGirar").onclick=()=>girarRuleta("jugador"); $("rGirarPar").onclick=()=>girarRuleta("pareja");
+$("rMostrar").onclick=mostrarRuleta; $("rReiniciar").onclick=reiniciarRuleta;
+$("rQuitarPar").onchange=e=>{ R.compFuera=!!e.target.checked; guardarRuleta(); paintAll(); };
+$("rFloatGirar").onclick=()=>girarRuleta("jugador"); $("rFloatCerrar").onclick=cerrarRuleta;
+$("bShowAns").onclick=verResp; $("bPause").onclick=pausa; $("bPlus").onclick=mas10;
+$("bOk").onclick=()=>resolver(true); $("bKo").onclick=()=>resolver(false); $("bCancel").onclick=cancelarQ;
+document.addEventListener("keydown",e=>{
+  const tag=(e.target.tagName||"").toLowerCase();
+  if(tag==="input"||tag==="textarea") return;
+  const k=e.key.toLowerCase();
+  if(k==="f"){ const el=document.documentElement; if(!document.fullscreenElement) el.requestFullscreen&&el.requestFullscreen(); else document.exitFullscreen(); }
+  if(MODE==="unico"&&k==="c"){ drawerOpen=!drawerOpen; document.body.classList.toggle("abierto",drawerOpen); }
+  if(MODE!=="clase" && S.q){
+    if(k==="s"||k==="y") resolver(true);
+    if(k==="n") resolver(false);
+    if(k===" "){ e.preventDefault(); verResp(); }
+  }
+});
+let hintT; document.addEventListener("mousemove",()=>{ if(MODE!=="clase") return; $("fsh").style.display="block"; clearTimeout(hintT); hintT=setTimeout(()=>$("fsh").style.display="none",2500); });
+window.addEventListener("hashchange",()=>{ const m=location.hash.indexOf("clase")>=0?"clase":(location.hash.indexOf("unico")>=0?"unico":"control"); if(m!==MODE) { setMode(m); } });
+setInterval(()=>{
+  const P=(MODE==="clase")?(PUB||vacio()):publico();
+  stages.forEach(s=>{ if(P.ruleta && P.ruleta.fase==="gira") paintRuleta(s,P); if(P.q) tickStage(s,P); if(P.flash && !P.q && s.ov.classList.contains("show") && P.flash.until<=Date.now()) paintStage(s,P); });
+},250);
+window.addEventListener("beforeunload",()=>{ if(MODE!=="clase") guardar(); });
+
+/* ---------- arranque ---------- */
+document.body.className=MODE;
+cargarPrecios();
+cargarRuleta();
+mountStages(); paintAll();
+if(MODE==="clase" && window.opener){ try{ window.opener.postMessage({t:"hola"},"*"); }catch(e){} }
+if(MODE==="clase"){ setTimeout(fit,100); setInterval(()=>{ if(Date.now()-ULT>3000 && window.opener){ try{ window.opener.postMessage({t:"hola"},"*"); }catch(e){} } },2000); }
+// para pruebas desde el script de capturas
+window.__volcan={cfgActual,get S(){return S;},set S(v){S=v;},commit,paintAll,abrirCasilla,resolver,elegirAlumno,setModo,publico,mountStages,alAzar,verResp,nuevoEstado,setMode,fit};
+
+/* ===================== CONEXIÓN REMOTA (pantalla en otro dispositivo) =====================
+   La pantalla de clase (p. ej. en el navegador de la Newline) muestra un código corto.
+   El mando (portátil) escribe ese código y se conecta.
+   Vía principal: WebRTC con PeerJS (servidor público 0.peerjs.com, sin cuentas).
+   Vía de reserva: mensajes a través de ntfy.sh (solo HTTPS), por si la red del centro bloquea WebRTC.
+   Por el canal solo viaja lo mismo que ya recibe la ventana de clase: publico().
+   Nunca viajan el banco, el nivel, la marca ◆ ni el origen de las preguntas. */
+const REM_PREFIJO = "silviavolcan-"+KEY.replace(/[^a-z0-9]/gi,"")+"-";
+const REM_ABC = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+const REM_CKEY = KEY.replace("estado","remoto_codigo");
+const REM_MKEY = KEY.replace("estado","remoto_mando");
+window.REM_LISTO=true;
+let REM = {modo:null, codigo:null, peer:null, conn:null, via:null, conectado:false, ntfyOn:false, ultimoRx:0, intentos:0, tPeer:null};
+
+function remCodigoNuevo(){ let c=""; const a=new Uint32Array(5); crypto.getRandomValues(a); for(let i=0;i<5;i++) c+=REM_ABC[a[i]%REM_ABC.length]; return c; }
+function remLimpia(c){ return String(c||"").toUpperCase().replace(/[^A-Z0-9]/g,"").slice(0,5); }
+function remEstado(txt, ok){
+  const e = MODE==="clase" ? $("remEstClase") : $("remEst");
+  if(e){ e.textContent=txt; e.style.color = ok===true ? "#1d7a2a" : (ok===false ? "#b3261e" : ""); }
+  const b=$("bRemoto"); if(b && MODE!=="clase") b.textContent = REM.conectado ? "📡 Pantalla remota: conectada" : "📡 Pantalla en otro dispositivo";
+}
+
+/* ---------- pantalla de clase ---------- */
+function remClaseInicio(){
+  let cod=null; try{ cod=localStorage.getItem(REM_CKEY); }catch(e){}
+  if(!cod || cod.length!==5){ cod=remCodigoNuevo(); try{ localStorage.setItem(REM_CKEY,cod); }catch(e){} }
+  REM.modo="clase"; REM.codigo=cod;
+  const ov=document.createElement("div"); ov.id="remOv"; ov.className="remov";
+  ov.innerHTML='<div class="remcaja"><div class="remtit">Pantalla de clase</div><div class="remsub">En el mando del portátil pulsa «📡 Pantalla en otro dispositivo» y escribe este código:</div><div class="remcod" id="remCod"></div><div class="remqr" id="remQr"></div><div class="remest" id="remEstClase">Esperando al mando…</div><button class="btn" id="remNuevoCod">Cambiar código</button></div>';
+  document.body.appendChild(ov);
+  $("remCod").textContent=cod;
+  $("remNuevoCod").onclick=()=>{ try{ localStorage.removeItem(REM_CKEY); }catch(e){} location.reload(); };
+  remQR(cod);
+  if(!(window.crypto&&crypto.subtle)){ remEstado("Este navegador no permite la conexión segura",false); return; }
+  remDerivar(cod).then(()=>{ remClasePeer(0); remNtfyEscuchar(); remPedir(); });
+  setInterval(()=>{
+    if(REM.conectado && Date.now()-REM.ultimoRx>15000 && REM.via==="peer"){ /* puede seguir conectado sin cambios */ }
+    remPedir();
+  },4000);
+}
+function remQR(cod){
+  try{
+    if(location.protocol==="file:" || typeof qrcode!=="function") return;
+    const url=location.href.split("#")[0]+"#mando="+cod;
+    const q=qrcode(0,"M"); q.addData(url); q.make();
+    $("remQr").innerHTML=q.createImgTag(4,6)+'<div class="remsub">O escanea para abrir el mando ya emparejado</div>';
+  }catch(e){}
+}
+function remClasePeer(intento){
+  if(typeof Peer!=="function"){ return; }
+  try{ if(REM.peer) REM.peer.destroy(); }catch(e){}
+  let peer;
+  try{ peer=new Peer(remPeerId()); }catch(e){ return; }
+  REM.peer=peer;
+  peer.on("connection", c=>{
+    c.on("open", ()=>{ REM.conn=c; });
+    c.on("data", d=>remClaseRecibe(d,"peer",c));
+    c.on("close", ()=>{ if(REM.conn===c){ REM.conn=null; if(REM.via==="peer"){ REM.conectado=false; remMostrarCodigo(true); remEstado("Se ha cortado la conexión. Esperando al mando…",false); } } });
+  });
+  peer.on("disconnected", ()=>{ setTimeout(()=>{ try{ if(!peer.destroyed) peer.reconnect(); }catch(e){} },1500); });
+  peer.on("error", err=>{
+    if(err && err.type==="unavailable-id" && intento<6){ setTimeout(()=>remClasePeer(intento+1), 2500); return; }
+    setTimeout(()=>{ if(!REM.peer || REM.peer.destroyed || REM.peer.disconnected) remClasePeer(0); }, 6000);
+  });
+}
+function remClaseRecibe(d, via, c){
+  if(typeof d==="string"){ try{ d=JSON.parse(d); }catch(e){ return; } }
+  if(!d || typeof d!=="object") return;
+  if(d.t==="estado" && d.p){
+    PUB=d.p; ULT=Date.now(); REM.ultimoRx=Date.now();
+    if(!REM.conectado || REM.via!==via){ REM.conectado=true; REM.via=via; remMostrarCodigo(false); }
+    paintAll();
+    if(via==="peer" && c){ try{ c.send({t:"ok"}); }catch(e){} }
+  }
+}
+function remMostrarCodigo(si){ const ov=$("remOv"); if(ov) ov.style.display= si ? "flex" : "none"; }
+function remPedir(){
+  // pide el estado completo: al empezar y si hace tiempo que no llega nada
+  if(REM.conn && REM.conn.open){ try{ REM.conn.send({t:"hola"}); }catch(e){} }
+  if(REM.ntfyOn && (!REM.conectado || Date.now()-REM.ultimoRx>8000)) remNtfyEnviar("c", {t:"hola"});
+}
+
+/* ---------- mando ---------- */
+function remMandoConectar(cod){
+  cod=remLimpia(cod);
+  if(cod.length!==5){ remEstado("El código tiene 5 letras o números", false); return; }
+  REM.modo="mando"; REM.codigo=cod; REM.intentos=0;
+  try{ localStorage.setItem(REM_MKEY, cod); }catch(e){}
+  $("remCodIn").value=cod;
+  remEstado("Conectando con la pantalla "+cod+"…");
+  if(!(window.crypto&&crypto.subtle)){ remEstado("Este navegador no permite la conexión segura",false); return; }
+  remDerivar(cod).then(()=>{ if(REM.codigo!==cod) return; remMandoPeer(); remNtfyEscuchar(); });
+  clearTimeout(REM.tPeer);
+  REM.tPeer=setTimeout(()=>{ if(!REM.conectado) remEstado("Sin conexión directa todavía; probando la vía de reserva…"); }, 9000);
+}
+function remMandoPeer(){
+  if(typeof Peer!=="function" || !REM.codigo) return;
+  try{ if(REM.peer) REM.peer.destroy(); }catch(e){}
+  let peer; try{ peer=new Peer(); }catch(e){ return; }
+  REM.peer=peer; REM.intentoDesde=Date.now();
+  peer.on("open", ()=>{
+    const c=peer.connect(remPeerId(), {reliable:true});
+    REM.conn=c; REM.intentoDesde=Date.now();
+    c.on("open", ()=>{ REM.conn=c; if(REM.via!=="ntfy" || !REM.conectado){ } remMandoEnviar(); });
+    c.on("data", d=>{ if(d && d.t==="hola") remMandoEnviar(); if(d && d.t==="ok"){ REM.conectado=true; REM.via="peer"; remEstado("Conectado con la pantalla "+REM.codigo, true); } });
+    c.on("close", ()=>{ if(REM.conn===c){ REM.conn=null; if(REM.via==="peer"){ REM.conectado=false; remEstado("Conexión cortada. Reintentando…", false); } setTimeout(remMandoReintentar, 2000); } });
+    c.on("error", ()=>{});
+  });
+  peer.on("disconnected", ()=>{ setTimeout(()=>{ try{ if(!peer.destroyed) peer.reconnect(); }catch(e){} },1500); });
+  peer.on("error", err=>{
+    if(err && err.type==="peer-unavailable"){ remEstado("No encuentro la pantalla con el código "+REM.codigo+". ¿Está abierta? Reintentando…", false); setTimeout(remMandoReintentar, 3000); return; }
+    setTimeout(remMandoReintentar, 5000);
+  });
+}
+function remMandoReintentar(){
+  if(REM.modo!=="mando" || !REM.codigo) return;
+  if(REM.conn && REM.conn.open) return;
+  // no cortar un intento que todavía está en marcha (tarda unos segundos)
+  if(REM.peer && !REM.peer.destroyed && Date.now()-(REM.intentoDesde||0) < 12000) return;
+  remMandoPeer();
+}
+function remMandoEnviar(){
+  if(!window.REM_LISTO || REM.modo!=="mando") return;
+  const p=publico();
+  if(REM.conn && REM.conn.open){ try{ REM.conn.send({t:"estado",p:p}); }catch(e){} }
+  if(REM.ntfyOn) remNtfyEnviar("m", {t:"estado",p:p});
+}
+function remMandoDesconectar(){
+  REM.modo=null; REM.codigo=null; REM.conectado=false; REM.via=null;
+  try{ localStorage.removeItem(REM_MKEY); }catch(e){}
+  try{ if(REM.conn) REM.conn.close(); if(REM.peer) REM.peer.destroy(); }catch(e){}
+  REM.conn=null; REM.peer=null;
+  remEstado("Desconectado");
+}
+
+
+/* Privacidad de la conexión de reserva: del código se deriva (PBKDF2, 150000 vueltas) un identificador
+   largo para el topic de ntfy y para el nombre en PeerJS, y una clave AES-GCM con la que se cifran los
+   mensajes de ntfy. Aunque alguien viera el topic, no vería nombres. */
+async function remDerivar(cod){
+  if(REM.der && REM.der.cod===cod) return REM.der;
+  const enc=new TextEncoder();
+  const base=await crypto.subtle.importKey("raw", enc.encode("volcan-pareja-"+cod), "PBKDF2", false, ["deriveBits"]);
+  const bits=new Uint8Array(await crypto.subtle.deriveBits({name:"PBKDF2", salt:enc.encode("volcan-sal-2026"), iterations:150000, hash:"SHA-256"}, base, 512));
+  const hex=a=>[...a].map(b=>b.toString(16).padStart(2,"0")).join("");
+  const key=await crypto.subtle.importKey("raw", bits.slice(32), "AES-GCM", false, ["encrypt","decrypt"]);
+  REM.der={cod:cod, id:hex(bits.slice(0,16)), key:key};
+  return REM.der;
+}
+function remB64(buf){ let s=""; const a=new Uint8Array(buf); for(let i=0;i<a.length;i++) s+=String.fromCharCode(a[i]); return btoa(s); }
+function remUnB64(s){ const b=atob(s); const a=new Uint8Array(b.length); for(let i=0;i<b.length;i++) a[i]=b.charCodeAt(i); return a; }
+async function remCifrar(obj){
+  const iv=crypto.getRandomValues(new Uint8Array(12));
+  const ct=await crypto.subtle.encrypt({name:"AES-GCM", iv:iv}, REM.der.key, new TextEncoder().encode(JSON.stringify(obj)));
+  const all=new Uint8Array(12+ct.byteLength); all.set(iv); all.set(new Uint8Array(ct),12);
+  return "v1"+remB64(all);
+}
+async function remDescifrar(txt){
+  if(typeof txt!=="string" || txt.slice(0,2)!=="v1" || !REM.der) return null;
+  try{ const all=remUnB64(txt.slice(2)); const pt=await crypto.subtle.decrypt({name:"AES-GCM", iv:all.slice(0,12)}, REM.der.key, all.slice(12)); return JSON.parse(new TextDecoder().decode(pt)); }catch(e){ return null; }
+}
+function remPeerId(){ return "silviavolcan-"+REM.der.id; }
+/* ---------- vía de reserva: ntfy.sh ---------- */
+function remTema(lado){ return "volcan-"+REM.der.id+"-"+lado; }
+function remNtfyEnviar(lado, obj){
+  if(!REM.codigo) return;
+  if(!REM.der) return;
+  remCifrar(obj).then(c=>fetch("https://ntfy.sh/"+remTema(lado), {method:"POST", body:c})).catch(()=>{});
+}
+function remNtfyEscuchar(){
+  if(REM.ntfyOn || !REM.codigo || !REM.der || typeof EventSource!=="function") return;
+  REM.ntfyOn=true;
+  const lado = REM.modo==="clase" ? "m" : "c";
+  let desde = Math.floor(Date.now()/1000)-5;
+  const abrir=()=>{
+    let es;
+    try{ es=new EventSource("https://ntfy.sh/"+remTema(lado)+"/sse?since="+desde); }catch(e){ return; }
+    es.onmessage=ev=>{
+      let m; try{ m=JSON.parse(ev.data); }catch(e){ return; }
+      if(m.time) desde=m.time;
+      if(m.event!=="message" || !m.message) return;
+      remDescifrar(m.message).then(d=>{ if(d) remNtfyMensaje(d); });
+    };
+    es.onerror=()=>{ try{ es.close(); }catch(e){} setTimeout(abrir, 4000); };
+  };
+  function remNtfyMensaje(d){      if(REM.modo==="clase"){
+        // si la vía directa funciona, se ignora la de reserva
+        if(REM.via==="peer" && REM.conn && REM.conn.open) return;
+        remClaseRecibe(d,"ntfy");
+        if(REM.via==="ntfy") remEstado("Conectado (vía de reserva)", true);
+      } else if(REM.modo==="mando"){
+        if(d.t==="hola"){
+          if(!(REM.conn && REM.conn.open)){ REM.conectado=true; REM.via="ntfy"; remEstado("Conectado con la pantalla "+REM.codigo+" (vía de reserva)", true); }
+          remNtfyEnviar("m", {t:"estado",p:publico()});
+        }
+      }
+      }
+  abrir();
+  if(REM.modo==="clase") setTimeout(()=>remNtfyEnviar("c",{t:"hola"}), 800);
+}
+
+/* ---------- arranque ---------- */
+(function remInicio(){
+  if(location.protocol!=="file:" && MODE!=="clase" && location.hash.indexOf("unico")<0){
+    // versión publicada: elegir quién es este dispositivo
+    const m=location.hash.match(/mando=([A-Za-z0-9]{5})/);
+    let guard0=null; try{ guard0=localStorage.getItem(REM_MKEY); }catch(e){}
+    if(!m && !guard0 && location.hash.indexOf("profe")<0){
+      const el=document.createElement("div"); el.id="remInicio"; el.className="remov";
+      el.innerHTML='<div class="remcaja"><div class="remtit">🌋 Reto: salir del volcán</div><div class="row" style="justify-content:center;gap:18px;margin-top:18px"><button class="btn pri big" id="remSoyClase">📺 Pantalla de clase</button><button class="btn big" id="remSoyProfe">👩‍🏫 Soy la profe</button></div></div>';
+      document.body.appendChild(el);
+      $("remSoyClase").onclick=()=>{ location.hash="#clase"; location.reload(); };
+      $("remSoyProfe").onclick=()=>{ el.remove(); };
+    }
+  }
+  if(MODE==="clase" && !window.opener){ remClaseInicio(); return; }
+  if(MODE==="clase") return;
+  const b=$("bRemoto"); if(!b) return;
+  b.onclick=()=>{ $("mRemoto").classList.add("show"); setTimeout(()=>$("remCodIn").focus(),50); };
+  $("remCerrar").onclick=()=>$("mRemoto").classList.remove("show");
+  $("remConectar").onclick=()=>remMandoConectar($("remCodIn").value);
+  $("remCodIn").onkeydown=e=>{ if(e.key==="Enter") remMandoConectar($("remCodIn").value); };
+  $("remDesconectar").onclick=remMandoDesconectar;
+  const m=location.hash.match(/mando=([A-Za-z0-9]{5})/);
+  let guardado=null; try{ guardado=localStorage.getItem(REM_MKEY); }catch(e){}
+  if(m) remMandoConectar(m[1]);
+  else if(guardado) remMandoConectar(guardado);
+  // reenvío periódico del estado completo (por si se pierde algún mensaje)
+  setInterval(()=>{ if(REM.modo==="mando") remMandoEnviar(); }, 5000);
+})();
+
+</script>
+
+
+</body>
+</html>
