@@ -247,6 +247,7 @@ body.unico.abierto .rfloat{display:none}
   <label>Precio de cada herramienta (monedas). En pareja se cobra la mitad a cada uno.</label>
   <div id="aPrecios" style="display:grid;grid-template-columns:1fr 90px;gap:6px 10px;align-items:center;margin-top:6px"></div>
   <div class="hint">Puedes cambiarlos en cualquier momento. <a href="#" id="aPreciosDef">Volver a 50 / 100 / 140 / 180</a></div>
+  <label class="chk" style="margin-top:10px"><input type="checkbox" id="aSonidoRuleta" checked> 🔊 Sonido de la ruleta en la pantalla de clase (taca-taca y ding final)</label>
   <div class="row" style="margin-top:14px">
     <button class="btn ok" id="aGuardar">Guardar</button>
     <button class="btn ko" id="aNueva">Nueva partida (borra casillas, registro y progreso)</button>
@@ -408,7 +409,8 @@ function publico(){
     q:q?{texto:q.texto,intro:q.intro||"",resp:q.verResp?q.resp:null,endsAt:q.endsAt,pausada:q.pausada,restoMs:q.restoMs,sinTiempo:!!q.sinTiempo}:null,
     flash:S.flash,
     participantes:S.fin?S.jugaron.slice():null,
-    ruleta:publicoRuleta()
+    ruleta:publicoRuleta(),
+    sonidoRuleta: SONIDO_RULETA
   };
 }
 
@@ -683,7 +685,14 @@ const EQUILIBRAR = ()=>window.REPARTO_TEMAS==="equilibrado";
 function sacarAdaptada(banco){
   const B=window.BANCOS_ADAPTADOS[banco];
   if(!B||!B.preguntas.length) return null;
-  const usadas=S.usadoAd[banco]||(S.usadoAd[banco]=[]);
+  // «Adaptada con opciones» y «Adaptada sin opciones» son las mismas preguntas (mismo orden):
+  // comparten la lista de usadas, así una pregunta salida en uno no vuelve a salir en el otro.
+  const claveU=(banco==="primaria2"||banco==="primaria45")?"adaptadas":banco;
+  if(claveU==="adaptadas" && !S.usadoAd.adaptadas && (S.usadoAd.primaria2 || S.usadoAd.primaria45)){
+    // partida empezada con la versión anterior (listas separadas): se juntan
+    S.usadoAd.adaptadas=[...new Set([...(S.usadoAd.primaria2||[]), ...(S.usadoAd.primaria45||[])])];
+  }
+  const usadas=S.usadoAd[claveU]||(S.usadoAd[claveU]=[]);
   S.temaAd=S.temaAd||{}; const cuenta=S.temaAd[banco]||(S.temaAd[banco]={geo:0,atm:0});
   return {p:elegirSinRepetir(B.preguntas, usadas, cuenta, EQUILIBRAR()), B};
 }
@@ -838,7 +847,7 @@ function pintarPrecios(vals){
   const box=$("aPrecios"); box.innerHTML="";
   ARMAS.forEach((a,k)=>{ const l=document.createElement("div"); l.textContent=a.n; const i=document.createElement("input"); i.type="number"; i.min="0"; i.step="1"; i.id="aPrecio"+k; i.value=vals[k]; i.style.cssText="font-size:16px;width:90px"; box.appendChild(l); box.appendChild(i); });
 }
-function abrirAjustes(){ pintarPrecios(PRECIOS); $("aQuedan").value=quedan(); $("aMon").value=""; $("mAjustes").classList.add("show"); }
+function abrirAjustes(){ $("aSonidoRuleta").checked=SONIDO_RULETA; pintarPrecios(PRECIOS); $("aQuedan").value=quedan(); $("aMon").value=""; $("mAjustes").classList.add("show"); }
 function guardarAjustes(){
   const txt=$("aMon").value.trim(); let n=0;
   commit(()=>{
@@ -855,6 +864,7 @@ function guardarAjustes(){
     PRECIOS=np; try{ localStorage.setItem(PKEY,JSON.stringify(PRECIOS)); }catch(e){}
     const q=parseFloat($("aQuedan").value); if(!isNaN(q)) S.delta=Math.max(-50,Math.min(100,q))-100;
     S.fin=(100+S.delta<=0);
+    SONIDO_RULETA=!!$("aSonidoRuleta").checked; try{ localStorage.setItem(SONIDO_KEY, SONIDO_RULETA?"1":"0"); }catch(e){}
   });
   $("mAjustes").classList.remove("show"); toast(n?("Monedas actualizadas: "+n+" alumnos"):"Guardado");
 }
@@ -924,7 +934,8 @@ function finGiro(){
     quitarDeRuleta(g);
     if(idx>=0){ S.turno={modo:"ind",a:idx,b:null,arma:null,slot:0}; }
   }
-  R.listaGiro=null;
+  // se conserva R.listaGiro: mientras se muestra el resultado, la rueda sigue dibujada con la
+  // misma lista con la que giró (incluido el ganador), para que el puntero señale al ganador.
   guardarRuleta(); guardar(); paintAll();
 }
 function cerrarRuleta(){ if(R.fase==="gira") return; R.abierta=false; guardarRuleta(); paintAll(); }
@@ -980,7 +991,7 @@ function paintRuleta(s,P){
   const ru=P.ruleta;
   if(!ru || !ru.abierta){ s.rul.className="rul"; s.rulkey=null; return; }
   s.rul.className="rul show";
-  const nombres = ru.fase==="gira" ? (ru.listaGiro||[]) : (ru.nombres||[]);
+  const nombres = (ru.fase==="gira" || ru.fase==="resultado") ? (ru.listaGiro||ru.nombres||[]) : (ru.nombres||[]);
   const key=ru.fase+"|"+nombres.join("|")+"|"+(ru.fase==="resultado"?ru.ganador:"")+"|"+ru.para;
   if(s.rulkey!==key){
     s.rulkey=key;
@@ -999,7 +1010,7 @@ function paintRuleta(s,P){
 }
 function publicoRuleta(){
   return {abierta:!!R.abierta, fase:R.fase, para:R.para, ganador:(R.fase==="resultado")?R.ganador:null,
-          listaGiro:R.fase==="gira"?(R.listaGiro||[]).slice():null, nombres:ruletaLista(R.fase==="resultado"?R.para:null),
+          listaGiro:(R.fase==="gira"||R.fase==="resultado")?(R.listaGiro||[]).slice():null, nombres:ruletaLista(R.fase==="resultado"?R.para:null),
           desde:R.desde, hasta:R.hasta, inicio:R.inicio, dur:R.dur, ang:R.ang};
 }
 function pintarRuletaMando(){
@@ -1179,6 +1190,89 @@ setInterval(()=>{
   stages.forEach(s=>{ if(P.ruleta && P.ruleta.fase==="gira") paintRuleta(s,P); if(P.q) tickStage(s,P); if(P.flash && !P.q && s.ov.classList.contains("show") && P.flash.until<=Date.now()) paintStage(s,P); });
 },250);
 window.addEventListener("beforeunload",()=>{ if(MODE!=="clase") guardar(); });
+
+/* ============================================================
+   SONIDO DE LA RULETA (solo en la pantalla de clase y en «Un solo monitor»)
+   «taca» cada vez que un sector pasa por el puntero (cada vez más lento) y un «ding» al parar.
+   Se genera con Web Audio API (sin archivos). En el mando del portátil no suena.
+   ============================================================ */
+const SONIDO_KEY = KEY.replace("estado","sonido_ruleta");
+let SONIDO_RULETA = true;
+try{ SONIDO_RULETA = localStorage.getItem(SONIDO_KEY)!=="0"; }catch(e){}
+const RS = {ctx:null, ultimoTick:null, inicioVisto:null, dingHecho:null, raf:null, btn:null, tacas:0, dings:0};
+function sonidoPermitidoAqui(){ return MODE==="clase" || MODE==="unico"; }
+function sonidoDesbloquear(){
+  try{
+    const AC=window.AudioContext||window.webkitAudioContext; if(!AC) return;
+    if(!RS.ctx) RS.ctx=new AC();
+    if(RS.ctx.state!=="running"){ const pr=RS.ctx.resume(); if(pr&&pr.then) pr.then(sonidoBotonActualizar, sonidoBotonActualizar); }
+  }catch(e){}
+  sonidoBotonActualizar();
+}
+function sonidoListo(){ return !!(RS.ctx && RS.ctx.state==="running"); }
+function sonidoBotonActualizar(){
+  if(!sonidoPermitidoAqui()) return;
+  const falta = !sonidoListo();
+  if(falta && !RS.btn){
+    const b=document.createElement("button"); b.id="btnSonido"; b.className="btn";
+    b.textContent="🔊 Pulsa para activar el sonido";
+    b.style.cssText="position:fixed;right:12px;bottom:12px;z-index:300;font-size:18px;padding:10px 16px;border-radius:12px;box-shadow:0 4px 14px rgba(0,0,0,.4)";
+    b.onclick=e=>{ e.stopPropagation(); sonidoDesbloquear(); };
+    document.body.appendChild(b); RS.btn=b;
+  }
+  if(RS.btn) RS.btn.style.display = falta ? "" : "none";
+}
+function sonidoTaca(){
+  RS.tacas++;
+  if(!sonidoListo()) return;
+  const c=RS.ctx, t=c.currentTime;
+  const o=c.createOscillator(), g=c.createGain();
+  o.type="square"; o.frequency.setValueAtTime(1800,t); o.frequency.exponentialRampToValueAtTime(900,t+0.035);
+  g.gain.setValueAtTime(0.0001,t); g.gain.exponentialRampToValueAtTime(0.25,t+0.003); g.gain.exponentialRampToValueAtTime(0.0001,t+0.045);
+  o.connect(g); g.connect(c.destination); o.start(t); o.stop(t+0.05);
+}
+function sonidoDing(){
+  RS.dings++;
+  if(!sonidoListo()) return;
+  const c=RS.ctx, t=c.currentTime;
+  [[1318.5,0.35],[2637,0.12]].forEach(([f,v])=>{
+    const o=c.createOscillator(), g=c.createGain();
+    o.type="sine"; o.frequency.setValueAtTime(f,t);
+    g.gain.setValueAtTime(0.0001,t); g.gain.exponentialRampToValueAtTime(v,t+0.01); g.gain.exponentialRampToValueAtTime(0.0001,t+0.9);
+    o.connect(g); g.connect(c.destination); o.start(t); o.stop(t+0.95);
+  });
+}
+function sonidoEstadoActual(){ return MODE==="clase" ? PUB : publico(); }
+function sonidoRuletaPaso(){
+  if(!sonidoPermitidoAqui()) return;
+  const P=sonidoEstadoActual(); const ru=P && P.ruleta;
+  if(!ru) return;
+  const activo = !(P && P.sonidoRuleta===false);
+  if(ru.fase==="gira"){
+    const lista=ru.listaGiro||[]; const n=lista.length;
+    if(RS.inicioVisto!==ru.inicio){ RS.inicioVisto=ru.inicio; RS.ultimoTick=null; }
+    if(n>0){
+      const paso=360/n;
+      // nº de bordes de sector que han pasado por el puntero desde el principio del giro
+      const k=Math.floor((anguloRuleta(ru)-ru.desde)/paso + 1e-6);
+      if(RS.ultimoTick===null) RS.ultimoTick=k;
+      else if(k>RS.ultimoTick){ if(activo && ru.abierta) sonidoTaca(); RS.ultimoTick=k; }
+    }
+  } else if(ru.fase==="resultado" && RS.inicioVisto===ru.inicio && RS.dingHecho!==ru.inicio){
+    RS.dingHecho=ru.inicio;
+    if(activo && ru.abierta) sonidoDing();
+  }
+}
+function sonidoBucle(){ try{ sonidoRuletaPaso(); }catch(e){} RS.raf=requestAnimationFrame(sonidoBucle); }
+(function sonidoInicio(){
+  if(!sonidoPermitidoAqui()) return;
+  // en la pantalla de clase el clic en «📺 Pantalla de clase» recarga la página, así que el permiso
+  // de audio puede perderse: se intenta arrancar y, si sigue bloqueado, se muestra el botón.
+  sonidoDesbloquear();
+  ["pointerdown","keydown","touchstart","click"].forEach(ev=>document.addEventListener(ev, sonidoDesbloquear, {capture:true, passive:true}));
+  setTimeout(sonidoBotonActualizar, 600);
+  if(window.requestAnimationFrame) RS.raf=requestAnimationFrame(sonidoBucle);
+})();
 
 /* ---------- arranque ---------- */
 document.body.className=MODE;
@@ -1478,7 +1572,7 @@ function remNtfyEscuchar(){
       const el=document.createElement("div"); el.id="remInicio"; el.className="remov";
       el.innerHTML='<div class="remcaja"><div class="remtit">🌋 Reto: salir del volcán</div><div class="row" style="justify-content:center;gap:18px;margin-top:18px"><button class="btn pri big" id="remSoyClase">📺 Pantalla de clase</button><button class="btn big" id="remSoyProfe">👩‍🏫 Soy la profe</button></div></div>';
       document.body.appendChild(el);
-      $("remSoyClase").onclick=()=>{ location.hash="#clase"; location.reload(); };
+      $("remSoyClase").onclick=()=>{ sonidoDesbloquear(); location.hash="#clase"; location.reload(); };
       $("remSoyProfe").onclick=()=>{ el.remove(); };
     }
   }
