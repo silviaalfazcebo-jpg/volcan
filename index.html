@@ -25,7 +25,7 @@ button{font-family:inherit;cursor:pointer}
   font:bold 27px 'Segoe UI',Tahoma,sans-serif;display:flex;align-items:center;justify-content:center;padding:0 14px;white-space:nowrap;overflow:hidden}
 .st-board{position:absolute;left:446px;top:142px;width:818px;display:grid;grid-template-columns:repeat(6,1fr);gap:9px;
   padding:12px;background:rgba(139,69,19,.25);border:2px solid rgba(107,142,35,.4);border-radius:14px}
-.tile{height:76px;position:relative;display:flex;align-items:center;justify-content:center;font-size:30px;font-weight:bold;color:#fff;
+.tile{height:44px;position:relative;display:flex;align-items:center;justify-content:center;font-size:30px;font-weight:bold;color:#fff;
   text-shadow:2px 2px 3px rgba(0,0,0,.85);border:3px solid #1b5e20;border-top-color:#81c784;border-left-color:#81c784;
   background:
    linear-gradient(#6fbf3a 0 34%,transparent 34%),
@@ -34,7 +34,7 @@ button{font-family:inherit;cursor:pointer}
    #8a5a35}
 .tile::before{content:"";position:absolute;left:0;right:0;top:0;height:34%;
   background:repeating-linear-gradient(90deg,#5aa52c 0 8px,#74c43e 8px 16px);opacity:.95;z-index:0}
-.tile span{position:relative;z-index:1;margin-top:14px}
+.tile span{position:relative;z-index:1;margin-top:8px}
 .tile.used{background:linear-gradient(135deg,#8d6e63,#5d4037 60%,#4e342e);border:3px solid #3e2723;border-top-color:#a1887f;border-left-color:#a1887f;
   color:#ffecb3;opacity:.8}
 .tile.used::before{display:none}
@@ -59,6 +59,13 @@ button{font-family:inherit;cursor:pointer}
 .fin{background:rgba(20,40,10,.9)}
 .fin .card{background:#fffbe6}
 .fin .card .qt{font-size:56px}
+.st-tools{position:absolute;left:446px;top:432px;width:818px;height:166px;display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.tool{flex:1;min-width:0;border-radius:12px;background:rgba(0,0,0,.34);border:3px solid rgba(255,255,255,.18);display:flex;flex-direction:column;align-items:center;justify-content:center;font-family:"Segoe UI",Tahoma,sans-serif;line-height:1.15;overflow:hidden;padding:2px 4px;text-align:center;white-space:nowrap}
+.tool{flex-direction:row;justify-content:flex-start;padding:2px 10px;gap:6px}.tool .tn{font-size:23px;font-weight:700;width:140px;text-align:left;line-height:1.1;white-space:normal}
+.tcols{display:flex;width:100%}.tc{flex:1;display:flex;flex-direction:column;align-items:center}.tc+.tc{border-left:2px solid rgba(255,255,255,.25)}
+.tc i{font-style:normal;font-size:14px;opacity:.9}.tc b{font-size:28px;color:#ffd54a;line-height:1.1}.tc span{font-size:23px;font-weight:700;color:#c8f7c5}
+.tool.on{background:#ffd54a;border-color:#fff}.tool.on .tn,.tool.on .tc b,.tool.on .tc span{color:#3a2a00}
+.hrow{border:1px solid #bbb;border-radius:8px;padding:8px 10px;margin:8px 0}.hcab{font-weight:bold;margin-bottom:6px}
 /* ---------- MANDO (solo tú) ---------- */
 .mando{display:none}
 body.control .mando{display:block}
@@ -172,6 +179,8 @@ body.unico.abierto .rfloat{display:none}
     <button class="btn" id="bAjustes">⚙ Ajustes</button>
     <button class="btn" id="bConfig">👥 Alumnado y niveles</button>
     <button class="btn" id="bCopiar">📋 Copiar registro para BM_volcán</button>
+    <button class="btn" id="bHist" title="Partidas guardadas: copiar su registro y sus monedas gastadas">📜 Partidas anteriores</button>
+    <button class="btn ok" id="bSeguir" style="display:none">▶ Seguir jugando (quitar el aviso)</button>
     <button class="btn" id="bCopiarMon" title="Nombre y monedas gastadas por cada alumno/a en esta partida, separados por tabulador">🪙 Copiar monedas gastadas</button>
     <span class="hint" id="bHint" style="color:#cbd9bd"></span>
   </div>
@@ -275,6 +284,12 @@ body.unico.abierto .rfloat{display:none}
     <button class="btn ok" id="cGuardar">Guardar</button>
     <button class="btn" id="cCerrar">Cancelar</button>
   </div>
+</div></div>
+<div class="modal" id="mHist"><div class="box" style="width:700px;max-height:88vh;overflow:auto">
+  <h3 style="margin-top:0">📜 Partidas anteriores</h3>
+  <div class="hint">Cada vez que pulsas «Nueva partida», la partida se guarda aquí (las últimas 30, en este navegador).<br>⚠ El portapapeles solo guarda lo último que copias: pega cada cosa en la hoja antes de copiar la siguiente.</div>
+  <div id="hLista"></div>
+  <div class="row" style="margin-top:12px"><button class="btn" id="hCerrar">Cerrar</button></div>
 </div></div>
 <div class="toast" id="toast"></div>
 
@@ -399,11 +414,13 @@ function precioPor(arma,modo){ const p=PRECIOS[ARMAS.indexOf(arma)]; return modo
 function puedePagar(i,arma,modo){ return i!=null && S.alumnos[i].c>=precioPor(arma,modo); }
 
 /* ---------- estado público (lo que recibe la pantalla de clase; sin secretos) ---------- */
+/* La celebración «¡Fuera del volcán!» se enseña 8 s tras salir y luego se sigue jugando con normalidad */
+function celebraAhora(){ const n=Date.now(); return !!(S.fin && !S.finCerrada && S.finT && n>=S.finT && n<S.finT+8000); }
 function publico(){
   const t=S.turno, q=S.q;
   return {
     alumnos:S.alumnos.map(a=>({n:a.n.trim(),c:Math.round(a.c)})),
-    quedan:quedan(), usadas:S.usadas, fin:S.fin,
+    quedan:quedan(), usadas:S.usadas, fin:S.fin, celebra:celebraAhora(), precios:PRECIOS.slice(),
     juega:{a:t.a!=null?nombre(t.a):null,b:(t.modo==="par"&&t.b!=null)?nombre(t.b):null,
            arma:t.arma!=null?ARMAS[t.arma].n:null,modo:t.modo},
     q:q?{texto:q.texto,intro:q.intro||"",resp:q.verResp?q.resp:null,endsAt:q.endsAt,pausada:q.pausada,restoMs:q.restoMs,sinTiempo:!!q.sinTiempo}:null,
@@ -458,6 +475,7 @@ function buildStage(box, opts){
    <div class="st-pct" data-r="pct"></div>
    <div class="st-turn" data-r="turn"></div>
    <div class="st-board" data-r="board"></div>
+   <div class="st-tools" data-r="tools"></div>
    <div class="st-coins" data-r="coins"></div>
    <div class="ov" data-r="ov"><div class="card" data-r="card"></div></div>
    <div class="rul" data-r="rul"><div class="rul-wrap"><div class="rul-pin"></div><div data-r="rulsvg" style="width:680px;height:680px"></div></div>
@@ -472,6 +490,7 @@ function buildStage(box, opts){
   // ids dentro del svg duplican si hay 2 escenarios en la misma página: se usan referencias, no ids
   for(let i=1;i<=NTILES;i++){ const t=document.createElement("div"); t.className="tile"; t.innerHTML="<span>"+i+"</span>"; r.board.appendChild(t); }
   r.tiles=[...r.board.children];
+  r.toolEls=ARMAS.map(function(a){ const d=document.createElement("div"); d.className="tool"; d.innerHTML='<div class="tn"></div><div class="tcols"><div class="tc"><i>Solo</i><b></b><span></span></div><div class="tc"><i>Pareja (c/u)</i><b></b><span></span></div></div>'; r.tools.appendChild(d); return d; });
   r.chips=[];
   r.rope=st.querySelector("#rope");
   r.rulkey=null; r.rulg=null;
@@ -516,8 +535,13 @@ function paintStage(s,P){
   // turno
   let tt="Elige a la persona que juega";
   if(P.juega.a){ tt="Juega: "+P.juega.a+(P.juega.b?" y "+P.juega.b:""); if(P.juega.arma) tt+="  ·  "+P.juega.arma+(P.juega.b?" (pareja)":""); }
-  if(P.fin) tt="¡Lo habéis conseguido!";
+  if(P.fin && !P.juega.a) tt="¡Fuera del volcán! Seguimos sumando puntos";
   s.turn.textContent=tt;
+  // herramientas: precio actual (el que se fija en Ajustes) y % que sube
+  { const pr=P.precios||ARMAS.map(a=>a.precio);
+    ARMAS.forEach((a,k)=>{ const e=s.toolEls[k]; let p=parseFloat(pr[k]); if(isNaN(p)) p=a.precio;
+      e.className="tool"+((P.juega && P.juega.arma===a.n)?" on":"");
+      e.children[0].textContent=a.n; const cs=e.querySelectorAll(".tc"); cs[0].children[1].textContent=fmt(p)+" 🪙"; cs[0].children[2].textContent="sube "+(-a.dmg)+" %"; cs[1].children[1].textContent=fmt(p/2)+" 🪙"; cs[1].children[2].textContent="sube "+(-a.dmgP)+" %"; }); }
   // casillas
   s.tiles.forEach((el,i)=>{ const u=P.usadas.indexOf(i+1)>=0; el.className="tile"+(u?" used":""); el.firstChild.textContent=u?"✓":(i+1); });
   // monedas (orden alfabético)
@@ -534,9 +558,11 @@ function paintStage(s,P){
   });
   // superposición
   const now=Date.now();
-  if(P.fin){
+  if(P.celebra){ if(!s.celeT) s.celeT=now; } else s.celeT=0;
+  const cele=!!(P.celebra && !P.q && !(P.flash && P.flash.until>now) && now-s.celeT<10000);
+  if(cele){
     s.ov.className="ov show fin";
-    s.card.innerHTML=`<div class="qt">🎉 ¡Salimos del volcán!</div><div class="who">Han colaborado: ${(P.participantes||[]).map(esc).join(", ")}</div>`;
+    s.card.innerHTML=`<div class="qt">🎉 ¡Fuera del volcán!</div><div class="who">¡Seguid jugando para sumar más puntos!</div><div class="who" style="font-size:22px">Han colaborado: ${(P.participantes||[]).map(esc).join(", ")}</div>`;
   } else if(P.q){
     s.ov.className="ov show";
     paintQ(s,P);
@@ -577,7 +603,7 @@ function tickStage(s,P){
 function paintMando(){
   if(MODE==="clase") return;
   const t=S.turno;
-  const bloq=!!S.q || S.fin;
+  const bloq=!!S.q;
   // alumnos
   const box=$("studs"); box.innerHTML="";
   orden().forEach(i=>{
@@ -632,7 +658,7 @@ function paintMando(){
   const lb=$("logbox"); lb.innerHTML=S.log.slice().reverse().map(l=>esc(l.txt)).join("<br>")||"<span class='hint'>(vacío)</span>";
   $("logN").textContent="("+S.log.length+")";
   // fin
-  $("bHint").textContent = S.fin ? "¡Salieron del volcán! Colaboraron: "+S.jugaron.join(", ")+" → cada uno recibe XP y 5 monedas" : "";
+  $("bHint").textContent = S.fin ? "¡Salieron del volcán! Se puede seguir jugando. Colaboraron: "+S.jugaron.join(", ")+" → cada uno recibe XP y 5 monedas" : ""; $("bSeguir").style.display=celebraAhora()?"":"none";
 }
 function elegirAlumno(i){
   const t=S.turno;
@@ -653,13 +679,17 @@ function elegirAlumno(i){
 }
 function setModo(m){ commit(()=>{ S.turno.modo=m; if(m==="ind") S.turno.b=null; S.turno.arma=null; }); }
 
+/* Banco de preguntas para quien juega. En PAREJA sale la pregunta del nivel MÁS ALTO de los dos:
+   si cualquiera de los dos es de nivel normal -> pregunta normal (null);
+   si los dos son adaptados -> el banco de nivel más alto según ORDEN_BANCOS (del más bajo al más alto). */
 function bancoDe(t){
-  const l=[]; [t.a, t.modo==="par"?t.b:null].forEach(i=>{ if(i!=null){ const b=adaptado(i); if(b) l.push(b); } });
-  if(!l.length) return null;
-  // si hay varios bancos (pareja), se usa el de nivel más bajo según ORDEN_BANCOS
+  const jug=[t.a, t.modo==="par"?t.b:null].filter(i=>i!=null);
+  if(!jug.length) return null;
+  const bs=jug.map(i=>adaptado(i));
+  if(bs.some(b=>!b)) return null;
   const orden=window.ORDEN_BANCOS||[];
-  l.sort((x,y)=>{ const a=orden.indexOf(x), b=orden.indexOf(y); return (a<0?99:a)-(b<0?99:b); });
-  return l[0];
+  bs.sort((x,y)=>{ const p=orden.indexOf(x), q=orden.indexOf(y); return (p<0?-1:p)-(q<0?-1:q); });
+  return bs[bs.length-1];
 }
 /* Elige una pregunta de una lista sin repetir mientras queden sin usar.
    Si se agota, vuelve a empezar sin repetir la última.
@@ -711,7 +741,7 @@ function sacarNormal(){
 function abrirCasilla(n){
   const t=S.turno;
   n=parseInt(n,10);
-  if(S.q||S.fin) return;
+  if(S.q) return;
   if(!(n>=1&&n<=NTILES)) return toast("Casilla del 1 al "+NTILES);
   if(S.usadas.indexOf(n)>=0) return toast("Esa casilla ya está usada");
   if(t.a==null) return toast("Elige primero al alumno/a");
@@ -719,6 +749,7 @@ function abrirCasilla(n){
   if(t.arma==null) return toast("Elige la herramienta");
   { const ar=ARMAS[t.arma]; if(!puedePagar(t.a,ar,t.modo)||(t.modo==="par"&&!puedePagar(t.b,ar,t.modo))) return toast("No tiene monedas para esa herramienta"); }
   commit(()=>{
+    if(S.fin) S.finCerrada=true;
     const banco=bancoDe(t);
     let texto,resp,etiqueta="normal",ejemplo=false,origen=null;
     const sac = banco? sacarAdaptada(banco):null;
@@ -742,8 +773,9 @@ function resolver(ok){
       const precio=precioPor(a,t.modo);
       S.alumnos[t.a].c-=precio; if(par) S.alumnos[t.b].c-=precio;
       const efecto= ok ? (par?a.dmgP:a.dmg) : FALLO;
-      S.delta+=efecto;
-      ftxt = ok ? ("¡Correcto! Sube un "+(-efecto)+" %") : "No es esa. El volcán baja un 2 %";
+      const yaFuera=S.fin;
+      if(!yaFuera) S.delta=Math.max(-100,Math.min(0,S.delta+efecto));
+      ftxt = yaFuera ? (ok ? "¡Correcto! Suma puntos" : "No es esa") : (ok ? ("¡Correcto! Sube un "+(-efecto)+" %") : "No es esa. El volcán baja un 2 %");
       S.usadas.push(q.casilla);
       [t.a,par?t.b:null].forEach(i=>{ if(i!=null && S.jugaron.indexOf(nombre(i))<0) S.jugaron.push(nombre(i)); });
       if(t.a!=null) quitarDeRuleta(nombre(t.a));
@@ -755,7 +787,7 @@ function resolver(ok){
     S.turno={modo:t.modo,a:null,b:null,arma:null,slot:0};
     if(R.fase!=="gira"){ R.abierta=false; if(R.fase==="resultado") R.fase="espera"; }
     guardarRuleta();
-    if(100+S.delta<=0) S.fin=true;
+    if(100+S.delta<=0 && !S.fin){ S.fin=true; S.finT=Date.now()+3300; S.finCerrada=false; setTimeout(paintAll,3450); setTimeout(paintAll,11600); }
   });
   // limpiar el destello al terminar
   setTimeout(paintAll,3300);
@@ -798,7 +830,7 @@ function penalizar(){
 }
 function deshacer(){
   if(!undoStack.length) return;
-  S=JSON.parse(undoStack.pop()); S.q=S.q; guardar(); paintAll();
+  S=JSON.parse(undoStack.pop()); S.q=S.q; quitarArchivoSiVuelve(); guardar(); paintAll();
 }
 function textoRegistro(){
   return S.log.filter(l=>l.tipo==="tile").map(l=>l.fila.map(v=>typeof v==="boolean"?(v?"TRUE":"FALSE"):v).join("\t")).join("\n");
@@ -868,10 +900,53 @@ function guardarAjustes(){
   });
   $("mAjustes").classList.remove("show"); toast(n?("Monedas actualizadas: "+n+" alumnos"):"Guardado");
 }
+/* ---------- historial de partidas (no se pierde el registro al empezar otra) ---------- */
+const HKEY=KEY.replace("estado","historial"), HMAX=30;
+function leerHist(){ try{ const h=JSON.parse(localStorage.getItem(HKEY)||"[]"); return Array.isArray(h)?h:[]; }catch(e){ return []; } }
+function guardarHist(h){ try{ localStorage.setItem(HKEY,JSON.stringify(h.slice(-HMAX))); return true; }catch(e){ return false; } }
+function firmaLog(){ const s=JSON.stringify(S.log||[]); let x=0; for(let i=0;i<s.length;i++) x=(x*31+s.charCodeAt(i))|0; return s.length+"-"+x; }
+function nJugadas(){ return S.log.filter(l=>l.tipo==="tile").length; }
+function archivarPartida(){
+  if(!nJugadas()) return false;
+  const h=leerHist();
+  h.push({t:Date.now(), n:nJugadas(), registro:textoRegistro(), monedas:textoMonedasGastadas(), sig:firmaLog(), fuera:!!S.fin});
+  return guardarHist(h);
+}
+function quitarArchivoSiVuelve(){   // si se deshace «Nueva partida», esa partida deja de estar duplicada en el historial
+  if(!nJugadas()) return;
+  const sg=firmaLog(), h=leerHist(), h2=h.filter(e=>e.sig!==sg);
+  if(h2.length!==h.length) guardarHist(h2);
+}
+function fechaH(t){ try{ return new Date(t).toLocaleString("es-ES",{weekday:"short",day:"numeric",month:"numeric",hour:"2-digit",minute:"2-digit"}); }catch(x){ return String(t); } }
+function histFila(e,actual){
+  const d=document.createElement("div"); d.className="hrow";
+  const c=document.createElement("div"); c.className="hcab";
+  c.textContent=(actual?"▶ Partida actual (sin terminar)":fechaH(e.t))+" · "+e.n+" jugadas"+((e.fuera&&!actual)?" · salieron del volcán":"");
+  d.appendChild(c);
+  const b1=document.createElement("button"); b1.className="btn"; b1.textContent="📋 Copiar registro";
+  b1.onclick=()=>copiarTexto(e.registro,"Copiado. Pega en la pestaña BM_volcán, celda A3 (o la primera fila libre)");
+  const b2=document.createElement("button"); b2.className="btn"; b2.style.marginLeft="6px"; b2.textContent="🪙 Copiar monedas gastadas";
+  b2.onclick=()=>copiarTexto(e.monedas,"Copiado. Pega en dos columnas: nombre y monedas gastadas");
+  d.appendChild(b1); d.appendChild(b2);
+  const h=document.createElement("div"); h.className="hint"; h.textContent="Registro: pega en BM_volcán, celda A3 · Monedas: pega en dos columnas (nombre y monedas gastadas)";
+  d.appendChild(h);
+  return d;
+}
+function pintarHist(){
+  const box=$("hLista"); box.innerHTML="";
+  if(nJugadas()) box.appendChild(histFila({n:nJugadas(),registro:textoRegistro(),monedas:textoMonedasGastadas()},true));
+  const h=leerHist().slice().reverse(); h.forEach(e=>box.appendChild(histFila(e,false)));
+  if(!h.length && !nJugadas()) box.innerHTML='<div class="hint" style="margin-top:8px">Todavía no hay partidas guardadas.</div>';
+}
+function abrirHist(){ pintarHist(); $("mHist").classList.add("show"); }
 function nuevaPartida(){
-  if(!confirm("¿Empezar una partida nueva? Se borran casillas usadas, registro y progreso (las monedas se quedan).")) return;
+  const jug=nJugadas();
+  const msg=jug ? "¿Empezar una partida nueva?\n\nLa partida actual ("+jug+" jugadas) se guarda en «📜 Partidas anteriores», así que no pierdes el registro ni las monedas gastadas. Se borran las casillas usadas y el progreso (las monedas de cada alumno/a se quedan)." : "¿Empezar una partida nueva? Se borran las casillas usadas y el progreso (las monedas se quedan).";
+  if(!confirm(msg)) return;
+  if(jug && !archivarPartida()){ if(!confirm("No he podido guardar la partida actual en el historial (memoria del navegador llena).\n\nAntes de seguir, copia el registro. ¿Empezar la partida nueva igualmente?")) return; }
   commit(()=>{ const c=S.alumnos; S=nuevoEstado(); S.alumnos=c; });
   $("mAjustes").classList.remove("show");
+  toast(jug?"Partida anterior guardada en «📜 Partidas anteriores»":"Partida nueva");
 }
 
 
@@ -902,7 +977,6 @@ function devolverARuleta(n){ const k=claveN(n); R.fuera=R.fuera.filter(x=>x!==k)
 
 function girarRuleta(para){
   if(MODE==="clase") return;
-  if(S.fin) return toast("La partida ha terminado");
   if(S.q) return toast("Termina primero la pregunta");
   if(R.fase==="gira") return;
   if(para==="pareja" && S.turno.a==null) return toast("Primero elige (o saca con la ruleta) a quien juega");
@@ -1016,8 +1090,8 @@ function publicoRuleta(){
 function pintarRuletaMando(){
   if(MODE==="clase") return;
   const girando=R.fase==="gira";
-  $("rGirar").disabled=girando||!!S.q||S.fin;
-  $("rGirarPar").disabled=girando||!!S.q||S.fin||S.turno.a==null;
+  $("rGirar").disabled=girando||!!S.q;
+  $("rGirarPar").disabled=girando||!!S.q||S.turno.a==null;
   $("rMostrar").disabled=girando; $("rReiniciar").disabled=girando;
   $("rQuitarPar").checked=!!R.compFuera;
   const dentro=S.alumnos.filter(a=>ruletaDentro(a.n)).length;
@@ -1033,7 +1107,7 @@ function pintarRuletaMando(){
     b.onclick=()=>alternarRuleta(n);
     box.appendChild(b);
   });
-  $("rFloatGirar").disabled=girando||!!S.q||S.fin;
+  $("rFloatGirar").disabled=girando||!!S.q;
 }
 
 /* ---------- comunicación con la pantalla de clase ---------- */
@@ -1161,6 +1235,8 @@ $("cInicial").onclick=()=>{ BORR=CFG_ARCHIVO?cfgArchivo():{alumnos:[]}; pintarCf
 $("aPreciosDef").onclick=e=>{ e.preventDefault(); pintarPrecios(PRECIOS_DEF); };
 $("bAjustes").onclick=abrirAjustes; $("aGuardar").onclick=guardarAjustes; $("aNueva").onclick=nuevaPartida; $("aCerrar").onclick=()=>$("mAjustes").classList.remove("show");
 $("bCopiar").onclick=copiar; $("bCopiarMon").onclick=copiarMonedas;
+$("bHist").onclick=abrirHist; $("hCerrar").onclick=()=>$("mHist").classList.remove("show");
+$("bSeguir").onclick=()=>commit(()=>{ S.finCerrada=true; },true);
 $("mInd").onclick=()=>setModo("ind"); $("mPar").onclick=()=>setModo("par");
 $("bTile").onclick=()=>abrirCasilla($("tnum").value);
 $("tnum").addEventListener("keydown",e=>{ if(e.key==="Enter") abrirCasilla($("tnum").value); });
@@ -1187,7 +1263,7 @@ let hintT; document.addEventListener("mousemove",()=>{ if(MODE!=="clase") return
 window.addEventListener("hashchange",()=>{ const m=location.hash.indexOf("clase")>=0?"clase":(location.hash.indexOf("unico")>=0?"unico":"control"); if(m!==MODE) { setMode(m); } });
 setInterval(()=>{
   const P=(MODE==="clase")?(PUB||vacio()):publico();
-  stages.forEach(s=>{ if(P.ruleta && P.ruleta.fase==="gira") paintRuleta(s,P); if(P.q) tickStage(s,P); if(P.flash && !P.q && s.ov.classList.contains("show") && P.flash.until<=Date.now()) paintStage(s,P); });
+  stages.forEach(s=>{ if(P.ruleta && P.ruleta.fase==="gira") paintRuleta(s,P); if(P.q) tickStage(s,P); if(s.ov.classList.contains("fin") && (!P.celebra || Date.now()-s.celeT>=10000)) paintStage(s,P); if(P.flash && !P.q && s.ov.classList.contains("show") && P.flash.until<=Date.now()) paintStage(s,P); });
 },250);
 window.addEventListener("beforeunload",()=>{ if(MODE!=="clase") guardar(); });
 
@@ -1282,7 +1358,7 @@ mountStages(); paintAll();
 if(MODE==="clase" && window.opener){ try{ window.opener.postMessage({t:"hola"},"*"); }catch(e){} }
 if(MODE==="clase"){ setTimeout(fit,100); setInterval(()=>{ if(Date.now()-ULT>3000 && window.opener){ try{ window.opener.postMessage({t:"hola"},"*"); }catch(e){} } },2000); }
 // para pruebas desde el script de capturas
-window.__volcan={cfgActual,get S(){return S;},set S(v){S=v;},commit,paintAll,abrirCasilla,resolver,elegirAlumno,setModo,publico,mountStages,alAzar,verResp,nuevoEstado,setMode,fit};
+window.__volcan={cfgActual,get S(){return S;},set S(v){S=v;},commit,paintAll,abrirCasilla,resolver,elegirAlumno,setModo,publico,mountStages,alAzar,verResp,nuevoEstado,setMode,fit,nuevaPartida,archivarPartida,leerHist,celebraAhora,deshacer,abrirHist,remDerivar};
 
 /* ===================== CONEXIÓN REMOTA (pantalla en otro dispositivo) =====================
    La pantalla de clase (p. ej. en el navegador de la Newline) muestra un código corto.
@@ -1352,10 +1428,13 @@ function remClasePeer(intento){
     setTimeout(()=>{ if(!REM.peer || REM.peer.destroyed || REM.peer.disconnected) remClasePeer(0); }, 6000);
   });
 }
+/* Avisa al mando (vía de reserva) de que el estado ha llegado; si ntfy falla, lo reintenta unas veces */
+function remClaseAck(n){ remNtfyEnviar("c",{t:"ok"}).then(st=>{ if(!(st>=200 && st<300) && n<5) setTimeout(()=>remClaseAck(n+1), 6000+n*4000); }); }
 function remClaseRecibe(d, via, c){
   if(typeof d==="string"){ try{ d=JSON.parse(d); }catch(e){ return; } }
   if(!d || typeof d!=="object") return;
   if(d.t==="estado" && d.p){
+    if(d.nuevo && via==="ntfy") remClaseAck(0);   // avisa al mando de que el estado ha llegado
     PUB=d.p; ULT=Date.now(); REM.ultimoRx=Date.now();
     if(!REM.conectado || REM.via!==via){ REM.conectado=true; REM.via=via; remMostrarCodigo(false); }
     paintAll();
@@ -1374,7 +1453,7 @@ function remClasePedirNtfy(){
   const ahora=Date.now();
   if(!REM.conectado){
     // esperando al mando: "hola" cada 5 s durante el primer minuto y luego cada 15 s
-    const espera = REM_CLASE_HOLA.n<12 ? 5000 : 15000;
+    const espera = REM_CLASE_HOLA.n<6 ? 5000 : 30000;
     if(ahora-REM_CLASE_HOLA.ultimo < espera-500) return;
   } else {
     // ya conectada: solo si no llega nada en 110 s (se habría perdido el latido de 75 s) y como mucho cada 30 s
@@ -1395,9 +1474,19 @@ function remMandoConectar(cod){
   $("remCodIn").value=cod;
   remEstado("Conectando con la pantalla "+cod+"…");
   if(!(window.crypto&&crypto.subtle)){ remEstado("Este navegador no permite la conexión segura",false); return; }
-  remDerivar(cod).then(()=>{ if(REM.codigo!==cod) return; remMandoPeer(); remNtfyEscuchar(); });
+  remDerivar(cod).then(()=>{ if(REM.codigo!==cod) return; remMandoPeer(); remNtfyEscuchar(); REM_NTFY.forzar=true; remNtfyMandarEstado(); remProgreso(); });
   clearTimeout(REM.tPeer);
   REM.tPeer=setTimeout(()=>{ if(!REM.conectado) remEstado("Sin conexión directa todavía; probando la vía de reserva…"); }, 9000);
+}
+/* Muestra cuánto lleva conectando y en qué paso va */
+function remProgreso(){
+  clearInterval(REM.tProg); const t0=Date.now();
+  REM.tProg=setInterval(()=>{
+    if(REM.modo!=="mando" || REM.conectado){ clearInterval(REM.tProg); return; }
+    const sg=Math.round((Date.now()-t0)/1000);
+    if(sg>0 && sg%12===0 && REM.ntfyOn){ REM_NTFY.forzar=true; remNtfyProgramar(false); }   // si nadie ha confirmado, se vuelve a mandar el estado
+    remEstado("Conectando con la pantalla "+REM.codigo+"… "+sg+" s"+(sg>=8?" · probando la vía de reserva. Si tarda, comprueba que la pantalla de clase sigue abierta":" · probando la vía directa y la de reserva a la vez"));
+  },1000);
 }
 function remMandoPeer(){
   if(typeof Peer!=="function" || !REM.codigo) return;
@@ -1460,7 +1549,7 @@ async function remNtfyMandarEstado(){
   const latido = ahora-REM_NTFY.ultimoEnvio >= REM_NTFY_LATIDO;
   if(!cambio && !REM_NTFY.forzar && !latido) return;
   REM_NTFY.enviando=true;
-  const st=await remNtfyPost("m", {t:"estado",p:p});
+  const st=await remNtfyPost("m", {t:"estado",p:p,nuevo:!REM.conectado});
   REM_NTFY.enviando=false;
   if(st>=200 && st<300){
     REM_NTFY.ultimoStr=str; REM_NTFY.ultimoEnvio=Date.now(); REM_NTFY.forzar=false; REM_NTFY.fallos=0;
@@ -1535,16 +1624,32 @@ function remNtfyEscuchar(){
   REM.ntfyOn=true;
   const lado = REM.modo==="clase" ? "m" : "c";
   let desde = Math.floor(Date.now()/1000)-5;
+  const vistos=new Set(); let pausaSondeo=0, tSondeo=0, fallosSse=0, sseVivo=false; const t0Sondeo=Date.now();
+  const tratar=m=>{
+    if(m.id){ if(vistos.has(m.id)) return; vistos.add(m.id); if(vistos.size>300) vistos.clear(); }
+    if(m.time) desde=Math.max(desde,m.time);
+    if(m.event!=="message" || !m.message) return;
+    remDescifrar(m.message).then(d=>{ if(d) remNtfyMensaje(d); });
+  };
+  const sondear=()=>{   // consulta puntual cada 4-8 s si la conexión continua no funciona (20 s si funciona) mientras no hay conexión (cada 15 s si ya hay); no se usa si la vía directa funciona
+    const ahora=Date.now();
+    if(!REM.codigo || !REM.der || ahora<pausaSondeo) return;
+    if(REM.modo==="clase" ? (REM.via==="peer" && REM.conn && REM.conn.open) : remNtfyPeerOk()) return;
+    const cada = REM.conectado ? (sseVivo ? 15000 : (REM.modo==="clase" ? 8000 : 30000)) : (sseVivo ? 20000 : ((ahora-t0Sondeo)<20000 ? 4000 : 8000));
+    if(ahora-tSondeo < cada-300) return;
+    tSondeo=ahora;
+    fetch("https://ntfy.sh/"+remTema(lado)+"/json?poll=1&since="+Math.max(0,desde-2)).then(r=>{ if(r.status===429){ pausaSondeo=Date.now()+30000; return ""; } return r.text(); })
+      .then(txt=>{ String(txt||"").split("\n").forEach(l=>{ l=l.trim(); if(l){ try{ tratar(JSON.parse(l)); }catch(e){} } }); }).catch(()=>{});
+  };
   const abrir=()=>{
     let es;
     try{ es=new EventSource("https://ntfy.sh/"+remTema(lado)+"/sse?since="+desde); }catch(e){ return; }
     es.onmessage=ev=>{
       let m; try{ m=JSON.parse(ev.data); }catch(e){ return; }
-      if(m.time) desde=m.time;
-      if(m.event!=="message" || !m.message) return;
-      remDescifrar(m.message).then(d=>{ if(d) remNtfyMensaje(d); });
+      tratar(m);
     };
-    es.onerror=()=>{ try{ es.close(); }catch(e){} setTimeout(abrir, 4000); };
+    es.onopen=()=>{ fallosSse=0; sseVivo=true; };
+    es.onerror=()=>{ sseVivo=false; try{ es.close(); }catch(e){} fallosSse++; setTimeout(abrir, Math.min(30000, 4000*Math.pow(2,fallosSse-1))); };
   };
   function remNtfyMensaje(d){      if(REM.modo==="clase"){
         // si la vía directa funciona, se ignora la de reserva
@@ -1552,13 +1657,13 @@ function remNtfyEscuchar(){
         remClaseRecibe(d,"ntfy");
         if(REM.via==="ntfy") remEstado("Conectado (vía de reserva)", true);
       } else if(REM.modo==="mando"){
+        if(d.t==="ok" && !REM.conectado && !(REM.conn && REM.conn.open)){ REM.conectado=true; REM.via="ntfy"; remEstado("Conectado con la pantalla "+REM.codigo+" (vía de reserva)", true); }
         if(d.t==="hola"){
-          if(!(REM.conn && REM.conn.open)){ REM.conectado=true; REM.via="ntfy"; remEstado("Conectado con la pantalla "+REM.codigo+" (vía de reserva)", true); }
           remNtfyProgramar(true);
         }
       }
       }
-  abrir();
+  abrir(); setInterval(sondear,2000);
   if(REM.modo==="clase") setTimeout(()=>{ if(!REM.conectado && Date.now()>=REM_NTFY.clasePausaHasta){ REM_CLASE_HOLA.n++; REM_CLASE_HOLA.ultimo=Date.now(); remNtfyEnviar("c",{t:"hola"}); } }, 800);
 }
 
@@ -1583,6 +1688,7 @@ function remNtfyEscuchar(){
   $("remCerrar").onclick=()=>$("mRemoto").classList.remove("show");
   $("remConectar").onclick=()=>remMandoConectar($("remCodIn").value);
   $("remCodIn").onkeydown=e=>{ if(e.key==="Enter") remMandoConectar($("remCodIn").value); };
+  $("remCodIn").oninput=()=>{ const c=remLimpia($("remCodIn").value); if(c.length===5 && !REM.ntfyOn && window.crypto && crypto.subtle) remDerivar(c); };   // la clave se calcula mientras se escribe
   $("remDesconectar").onclick=remMandoDesconectar;
   const m=location.hash.match(/mando=([A-Za-z0-9]{5})/);
   let guardado=null; try{ guardado=localStorage.getItem(REM_MKEY); }catch(e){}

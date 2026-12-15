@@ -1,0 +1,50 @@
+/* ============================================================
+   BANCOS DE PREGUNTAS ADAPTADAS  (solo geosfera)
+   Dos bancos con LAS MISMAS preguntas:
+     primaria2   -> etiqueta "Adaptada con opciones":
+                    las opciones para elegir van dentro del enunciado.
+     primaria45  -> etiqueta "Adaptada sin opciones":
+                    las mismas preguntas, sin las opciones; respuesta corta.
+
+   Formato: { tema: "geo", p: "pregunta", r: "respuesta que ves tú" }
+   "tema" solo sirve para saber el reparto; no se enseña en ningún sitio.
+   Cuando un alumno/a adaptado elige un número, sale al azar una
+   pregunta de su banco que aún no haya salido. Si el banco se agota,
+   se mezclan otra vez todas menos la última que salió.
+   ============================================================ */
+window.BANCOS_ADAPTADOS = {
+
+  primaria2: {
+    etiqueta: "Adaptada con opciones",
+    ejemplo: false,
+    preguntas: [
+      { tema: "geo", p: "¿Cómo se llama la capa más externa de la Tierra? Corteza, manto o núcleo", r: "La corteza" },
+      { tema: "geo", p: "¿Cómo se llama la capa que está en el centro de la Tierra? Corteza, manto o núcleo", r: "El núcleo" },
+      { tema: "geo", p: "¿Qué capa está entre la corteza y el núcleo? El manto, la atmósfera o la hidrosfera", r: "El manto" },
+      { tema: "geo", p: "¿En qué estado está el manto? Sólido, semisólido o gaseoso", r: "Semisólido" },
+      { tema: "geo", p: "¿Cuál es la capa más fina de la Tierra? La corteza, el manto o el núcleo", r: "La corteza" },
+      { tema: "geo", p: "¿Qué es el magma? Roca fundida, agua o aire", r: "Roca fundida" },
+      { tema: "geo", p: "¿Por dónde sale la lava de un volcán? Por el cráter, por las raíces o por las nubes", r: "Por el cráter" },
+      { tema: "geo", p: "¿Qué es un terremoto? Un temblor del suelo, una lluvia muy fuerte o un viento muy fuerte", r: "Un temblor del suelo" },
+      { tema: "geo", p: "¿Las rocas están formadas por minerales? Sí o no", r: "Sí" },
+      { tema: "geo", p: "Las montañas, los valles y las llanuras son formas del… ¿relieve, clima o aire?", r: "Relieve" },
+    ]
+  },
+
+  primaria45: {
+    etiqueta: "Adaptada sin opciones",
+    ejemplo: false,
+    preguntas: [
+      { tema: "geo", p: "¿Cómo se llama la capa más externa de la Tierra?", r: "La corteza" },
+      { tema: "geo", p: "¿Cómo se llama la capa que está en el centro de la Tierra?", r: "El núcleo" },
+      { tema: "geo", p: "¿Qué capa está entre la corteza y el núcleo?", r: "El manto" },
+      { tema: "geo", p: "¿En qué estado está el manto?", r: "Semisólido" },
+      { tema: "geo", p: "¿Cuál es la capa más fina de la Tierra?", r: "La corteza" },
+      { tema: "geo", p: "¿Qué es el magma?", r: "Roca fundida" },
+      { tema: "geo", p: "¿Por dónde sale la lava de un volcán?", r: "Por el cráter" },
+      { tema: "geo", p: "¿Qué es un terremoto?", r: "Un temblor del suelo" },
+      { tema: "geo", p: "¿Las rocas están formadas por minerales?", r: "Sí" },
+      { tema: "geo", p: "¿De qué son formas las montañas, los valles y las llanuras?", r: "Relieve" },
+    ]
+  }
+};
